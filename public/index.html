@@ -509,18 +509,32 @@
                     </div>
                     <div>
                         <h3 class="text-base font-bold leading-none">Terra AI</h3>
-                        <span class="text-[11px] text-terra-muted">Умный поиск и ассистент</span>
+                        <span id="ai-mode-badge" class="text-[11px] text-terra-muted">Умный поиск и ассистент</span>
                     </div>
                 </div>
-                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="toggleAiKeyBox()" class="w-8 h-8 rounded-full bg-terra-surface hover:bg-terra-surfaceHover flex items-center justify-center text-terra-muted hover:text-white" title="Настройка API ключа">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Панель ввода пользовательского Gemini API ключа (опционально) -->
+            <div id="ai-key-box" class="hidden mt-3 p-3 rounded-2xl bg-terra-surface border border-white/10 space-y-2 shrink-0">
+                <div class="text-[11px] text-terra-muted">Опциональный Gemini API ключ (если не задан, работает встроенный ассистент и веб-поиск Terra):</div>
+                <div class="flex gap-2">
+                    <input type="password" id="gemini-key-input" placeholder="AIza..." class="flex-1 bg-black/40 text-white text-xs px-3 py-2 rounded-xl border border-white/10 focus:outline-none focus:border-terra-accent">
+                    <button type="button" onclick="saveGeminiApiKey()" class="px-3 py-2 rounded-xl bg-terra-accent text-white text-xs font-semibold">Сохранить</button>
+                </div>
             </div>
 
             <!-- Сообщения чата -->
             <div id="ai-chat-messages" class="flex-1 overflow-y-auto no-scrollbar py-4 space-y-3">
                 <div class="bg-terra-surface p-3.5 rounded-2xl rounded-tl-sm text-sm text-white/90 max-w-[85%]">
-                    Привет! Я <b>Terra AI</b>. Спросите меня о чем угодно, попросите найти информацию в интернете или перевести текст.
+                    Привет! Я <b>Terra AI</b>. Спросите меня о чем угодно, попросите идею, перевод или быстрый поиск в интернете.
                 </div>
             </div>
 
@@ -731,7 +745,10 @@
             incognito: false,
             adblock: true,
             blockedCount: 142,
-            searchEngine: 'google'
+            searchEngine: 'google',
+            customApiKey: (() => {
+                try { return localStorage.getItem('terra_gemini_key') || ''; } catch (e) { return ''; }
+            })()
         };
 
         const searchEngines = {
@@ -891,7 +908,7 @@
                 }
             } catch (e) {
                 aiStatusEl.textContent = 'Быстрый переход';
-                aiTextEl.textContent = `Выберите поисковую систему или ресурс ниже, чтобы открыть «${query}» на весь экран.`;
+                aiTextEl.textContent = buildLocalSmartAnswer(query);
             }
         }
 
@@ -1242,10 +1259,70 @@
             showToast('История очищена');
         }
 
-        // ==================== TERRA AI АССИСТЕНТ (С ИСПОЛЬЗОВАНИЕМ GEMINI API) ====================
+        // ==================== TERRA AI АССИСТЕНТ (GEMINI API + УМНЫЙ РЕЖИМ TERRA) ====================
+        function toggleAiKeyBox() {
+            const box = document.getElementById('ai-key-box');
+            const input = document.getElementById('gemini-key-input');
+            if (!box) return;
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden') && input) {
+                input.value = state.customApiKey || '';
+                input.focus();
+            }
+        }
+
+        function saveGeminiApiKey() {
+            const input = document.getElementById('gemini-key-input');
+            if (!input) return;
+            const key = input.value.trim();
+            state.customApiKey = key;
+            try {
+                if (key) localStorage.setItem('terra_gemini_key', key);
+                else localStorage.removeItem('terra_gemini_key');
+            } catch (e) {}
+            document.getElementById('ai-key-box').classList.add('hidden');
+            updateAiModeBadge();
+            showToast(key ? 'API ключ сохранен' : 'Ключ очищен, активен режим Terra');
+        }
+
+        function updateAiModeBadge() {
+            const badge = document.getElementById('ai-mode-badge');
+            if (!badge) return;
+            badge.textContent = state.customApiKey
+                ? 'Умный поиск • Gemini API подключен'
+                : 'Умный поиск и ассистент Terra';
+        }
+
+        function buildLocalSmartAnswer(prompt) {
+            const p = prompt.toLowerCase();
+            const qEnc = encodeURIComponent(prompt);
+
+            if (p.includes('привет') || p.includes('здравствуй') || p.includes('кто ты')) {
+                return `Привет! Я **Terra AI** — встроенный ассистент браузера Terra. Могу подсказать идеи, помочь с поиском и открыть нужные страницы.<br><br><button type="button" onclick="closeAllModals(); performInAppSearch('${prompt.replace(/'/g, '')}');" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Найти в Terra Search ↗</button>`;
+            }
+            if (p.includes('ужин') || p.includes('поесть') || p.includes('меню') || p.includes('пицц')) {
+                return `Отличная идея для ужина — пицца на тонком тесте, паста или крем-суп с хрустящими закусками. Вы можете заглянуть в меню **Terra Pizza** или поискать рецепты:<br><br><button type="button" onclick="closeAllModals(); navigateTo('https://terrapizza.by');" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Открыть Terra Pizza ↗</button>`;
+            }
+            if (p.includes('посмотреть') || p.includes('фильм') || p.includes('видео')) {
+                return `Для вечера отлично подойдут короткие обзоры, документальные ролики или новинки кино. Откройте поиск видео на YouTube или перейдите в выдачу Terra:<br><br><a href="https://www.youtube.com/results?search_query=${qEnc}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Открыть YouTube ↗</a>`;
+            }
+            if (p.includes('новост') || p.includes('технологи') || p.includes('it')) {
+                return `Чтобы посмотреть свежие новости технологий и IT за сегодня, откройте результаты поиска в браузере или перейдите в один из источников:<br><br><button type="button" onclick="closeAllModals(); performInAppSearch('новости технологий сегодня');" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Искать новости в Terra ↗</button>`;
+            }
+            if (p.includes('сводк') || p.includes('факт')) {
+                return `**Сводка Terra:** Вы в браузере **Terra**. Защита трекеров активна, а быстрый доступ к любимым сайтам и поиску всегда под рукой в нижней панели.<br><br><button type="button" onclick="closeAllModals(); performInAppSearch('интересные факты о технологиях');" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Подробнее в поиске ↗</button>`;
+            }
+
+            return `Я подготовил быстрый переход по вашему запросу «<b>${prompt}</b>». Нажмите кнопку ниже, чтобы открыть результаты в поиске Terra:<br><br><button type="button" onclick="closeAllModals(); performInAppSearch('${prompt.replace(/'/g, '')}');" class="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-terra-accent text-white text-xs font-semibold">Открыть результаты поиска ↗</button>`;
+        }
+
         async function callGeminiWithRetry(userQuery, systemPrompt, useSearch = false) {
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const apiKey = state.customApiKey || "";
+            if (!apiKey) {
+                return { text: buildLocalSmartAnswer(userQuery), sources: [] };
+            }
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
             
             const payload = {
                 contents: [{ parts: [{ text: userQuery }] }],
@@ -1258,7 +1335,7 @@
                 payload.tools = [{ "google_search": {} }];
             }
 
-            const delays = [1000, 2000, 4000];
+            const delays = [800, 1600];
             for (let attempt = 0; attempt <= delays.length; attempt++) {
                 try {
                     const response = await fetch(apiUrl, {
@@ -1280,9 +1357,11 @@
                             .filter(s => s.uri && s.title);
                     }
 
-                    return { text, sources };
+                    return { text: text || buildLocalSmartAnswer(userQuery), sources };
                 } catch (err) {
-                    if (attempt === delays.length) throw err;
+                    if (attempt === delays.length) {
+                        return { text: buildLocalSmartAnswer(userQuery), sources: [] };
+                    }
                     await new Promise(res => setTimeout(res, delays[attempt]));
                 }
             }
@@ -1305,10 +1384,10 @@
                     "Ты — встроенный умный ассистент мобильного браузера Terra. Отвечай кратко, дружелюбно, структурированно и на русском языке.",
                     true
                 );
-                const reply = res.text || "Не удалось сформулировать ответ. Попробуйте перефразировать запрос.";
+                const reply = res.text || buildLocalSmartAnswer(prompt);
                 updateAiMessage(loadingId, reply);
             } catch (err) {
-                updateAiMessage(loadingId, "Связь с сервером ИИ временно недоступна. Вы можете выполнить поиск по запросу в адресной строке браузера Terra.");
+                updateAiMessage(loadingId, buildLocalSmartAnswer(prompt));
             }
         }
 
@@ -1333,7 +1412,7 @@
 
         function appendAiMessage(text, sender, isLoading = false) {
             const container = document.getElementById('ai-chat-messages');
-            const id = 'msg-' + Date.now();
+            const id = 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
             const div = document.createElement('div');
             div.id = id;
             
@@ -1611,6 +1690,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             try {
                 initPwaApp();
+                updateAiModeBadge();
                 renderBrowserState();
                 renderDownloads();
             } catch (err) {
