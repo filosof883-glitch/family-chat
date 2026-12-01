@@ -1,2426 +1,1627 @@
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Семейный Чат — Liquid Glass</title>
-  
-  <!-- PeerJS CDN for WebRTC Video/Audio Calls & Realtime P2P Data Messaging -->
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    html, body {
-      height: 100%;
-      height: 100dvh;
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: #080a12;
-      color: #f1f5f9;
-    }
-
-    body {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .ambient-background {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      z-index: 0;
-      pointer-events: none;
-      contain: strict;
-    }
-
-    .liquid-blob {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(50px);
-      opacity: 0.45;
-      animation: floatBlob 22s infinite alternate ease-in-out;
-      transform: translate3d(0, 0, 0);
-      -webkit-backface-visibility: hidden;
-      backface-visibility: hidden;
-    }
-
-    .blob-1 {
-      width: 340px;
-      height: 340px;
-      background: radial-gradient(circle, rgba(168, 85, 247, 0.65) 0%, rgba(99, 102, 241, 0.2) 100%);
-      top: -10%;
-      left: -10%;
-    }
-
-    .blob-2 {
-      width: 400px;
-      height: 400px;
-      background: radial-gradient(circle, rgba(236, 72, 153, 0.55) 0%, rgba(139, 92, 246, 0.2) 100%);
-      bottom: -15%;
-      right: -10%;
-      animation-delay: -6s;
-    }
-
-    .blob-3 {
-      width: 300px;
-      height: 300px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.45) 0%, rgba(59, 130, 246, 0.2) 100%);
-      top: 40%;
-      left: 30%;
-      animation-delay: -12s;
-    }
-
-    @keyframes floatBlob {
-      0% { transform: translate3d(0px, 0px, 0) scale(1) rotate(0deg); }
-      50% { transform: translate3d(40px, -25px, 0) scale(1.08) rotate(180deg); }
-      100% { transform: translate3d(-25px, 35px, 0) scale(0.95) rotate(360deg); }
-    }
-
-    @media (max-width: 768px), (prefers-reduced-motion: reduce) {
-      .liquid-blob {
-        animation: none !important;
-        filter: blur(30px);
-        opacity: 0.3;
-      }
-      #app, .liquid-glass-card, #sidebar, .modal-card, #header, #input-area, .reaction-popover, #emoji-picker, #toast {
-        backdrop-filter: blur(15px) saturate(140%) !important;
-        -webkit-backdrop-filter: blur(15px) saturate(140%) !important;
-      }
-    }
-
-    #app {
-      width: 100%;
-      max-width: 100%;
-      height: 100%;
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      z-index: 1;
-      background: rgba(18, 22, 38, 0.92);
-      backdrop-filter: blur(20px) saturate(160%);
-      -webkit-backdrop-filter: blur(20px) saturate(160%);
-      box-shadow: none;
-      border: none;
-      overflow: hidden;
-      isolation: isolate;
-    }
-
-    #auth-screen {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      height: 100%;
-      padding: 24px;
-      text-align: center;
-      z-index: 10;
-    }
-
-    .liquid-glass-card {
-      background: linear-gradient(135deg, rgba(20, 24, 42, 0.6) 0%, rgba(10, 12, 22, 0.4) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(25px) saturate(180%);
-      -webkit-backdrop-filter: blur(25px) saturate(180%);
-      border-radius: 32px;
-      padding: 36px 28px;
-      width: 100%;
-      max-width: 420px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .auth-title {
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.5px;
-      margin-bottom: 8px;
-      background: linear-gradient(135deg, #ffffff 0%, #d8b4fe 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-    }
-
-    .auth-subtitle {
-      font-size: 14px;
-      color: rgba(255, 255, 255, 0.85);
-      margin-bottom: 28px;
-      font-weight: 400;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-
-    .avatar-picker {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      margin-bottom: 26px;
-    }
-
-    .avatar-option {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-      cursor: pointer;
-      transition: all 0.25s ease;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-
-    .avatar-option:hover {
-      transform: translateY(-2px) scale(1.05);
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    .avatar-option.selected {
-      border-color: #c084fc;
-      transform: scale(1.12);
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(99, 102, 241, 0.4) 100%);
-      box-shadow: 0 0 20px rgba(168, 85, 247, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-    }
-
-    input[type="text"] {
-      width: 100%;
-      padding: 14px 18px;
-      border-radius: 18px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(0, 0, 0, 0.4);
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      margin-bottom: 16px;
-      transition: all 0.25s ease;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      user-select: text;
-    }
-
-    input[type="text"]::placeholder {
-      color: rgba(255, 255, 255, 0.5);
-    }
-
-    input[type="text"]:focus {
-      border-color: rgba(192, 132, 252, 0.8);
-      background: rgba(0, 0, 0, 0.5);
-      box-shadow: 0 0 15px rgba(168, 85, 247, 0.3);
-    }
-
-    .btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 20px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.85) 0%, rgba(99, 102, 241, 0.85) 100%);
-      color: white;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: -0.2px;
-      cursor: pointer;
-      transition: transform 0.2s ease, background 0.2s ease;
-      box-shadow: 0 8px 25px rgba(168, 85, 247, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    }
-
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(168, 85, 247, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-    }
-
-    .btn:active {
-      transform: scale(0.97);
-    }
-
-    #chat-screen {
-      display: none;
-      flex-direction: column;
-      height: 100%;
-      width: 100%;
-      position: relative;
-      overflow: hidden;
-    }
-
-    #header {
-      padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 14px 18px;
-      margin: 0;
-      width: 100%;
-      max-width: 100%;
-      border-radius: 0;
-      background: rgba(15, 18, 30, 0.8);
-      border: none;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 50;
-      flex-shrink: 0;
-      box-shadow: 0 4px 25px rgba(0, 0, 0, 0.3);
-    }
-
-    .header-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      overflow: hidden;
-      min-width: 0;
-      flex: 1;
-    }
-
-    #chat-title {
-      font-weight: 600;
-      font-size: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      letter-spacing: -0.2px;
-      overflow: hidden;
-      min-width: 0;
-      flex: 1;
-    }
-
-    #current-chat-name {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      display: block;
-      min-width: 0;
-    }
-
-    #chat-subtitle {
-      font-size: 11px;
-      color: #4ade80;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow: hidden;
-      min-width: 0;
-      width: 100%;
-    }
-
-    #chat-status-text {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      min-width: 0;
-      flex: 1;
-      display: block;
-    }
-
-    .status-indicator-dot {
-      width: 7px;
-      height: 7px;
-      background: #4ade80;
-      border-radius: 50%;
-      box-shadow: 0 0 8px #4ade80;
-      display: inline-block;
-      flex-shrink: 0;
-      transition: background-color 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-shrink: 0;
-      margin-left: 10px;
-    }
-
-    .icon-btn {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      cursor: pointer;
-      font-size: 16px;
-      transition: transform 0.2s ease, background 0.2s ease;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      flex-shrink: 0;
-    }
-
-    .icon-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-      transform: scale(1.05);
-    }
-
-    .icon-btn:active {
-      transform: scale(0.92);
-    }
-
-    #sidebar-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      z-index: 190;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.3s ease;
-    }
-
-    #sidebar-overlay.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    #sidebar {
-      position: absolute;
-      top: 0;
-      left: -100%;
-      width: 85%;
-      max-width: 320px;
-      height: 100%;
-      background: rgba(15, 18, 32, 0.96);
-      backdrop-filter: blur(30px) saturate(200%);
-      -webkit-backdrop-filter: blur(30px) saturate(200%);
-      border-right: 1px solid rgba(255, 255, 255, 0.15);
-      z-index: 200;
-      transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      display: flex;
-      flex-direction: column;
-      padding: 24px 18px;
-      box-shadow: 10px 0 40px rgba(0, 0, 0, 0.8);
-    }
-
-    #sidebar.open {
-      left: 0;
-    }
-
-    .sidebar-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .sidebar-header h3 {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-    }
-
-    .sidebar-section {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: rgba(255, 255, 255, 0.5);
-      margin: 18px 0 10px 4px;
-      font-weight: 600;
-    }
-
-    .chat-item {
-      padding: 12px 14px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      margin-bottom: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 14px;
-      transition: background 0.2s ease, border 0.2s ease;
-    }
-
-    .chat-item:hover, .chat-item.active {
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%);
-      border: 1px solid rgba(168, 85, 247, 0.4);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-
-    .user-item-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      overflow: hidden;
-      min-width: 0;
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #22c55e;
-      box-shadow: 0 0 10px #22c55e;
-      flex-shrink: 0;
-    }
-
-    #messages {
-      flex: 1;
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 20px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      scroll-behavior: smooth;
-      -webkit-overflow-scrolling: touch;
-      width: 100%;
-    }
-
-    .empty-chat-placeholder {
-      margin: auto;
-      text-align: center;
-      padding: 36px 24px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 28px;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      max-width: 340px;
-      color: rgba(255, 255, 255, 0.7);
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    }
-
-    .empty-chat-icon {
-      font-size: 48px;
-      margin-bottom: 12px;
-      display: inline-block;
-      filter: drop-shadow(0 8px 16px rgba(168, 85, 247, 0.4));
-    }
-
-    .empty-chat-title {
-      font-weight: 700;
-      font-size: 16px;
-      color: #fff;
-      margin-bottom: 6px;
-    }
-
-    .empty-chat-desc {
-      font-size: 13px;
-      line-height: 1.5;
-      color: rgba(255, 255, 255, 0.65);
-    }
-
-    .message {
-      max-width: 84%;
-      padding: 12px 16px;
-      border-radius: 20px;
-      font-size: 14px;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      position: relative;
-      line-height: 1.5;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-      user-select: text;
-    }
-
-    .message.animate-in {
-      animation: fadeIn 0.2s ease-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .message.own {
-      align-self: flex-end;
-      background: linear-gradient(135deg, rgba(147, 51, 234, 0.95) 0%, rgba(79, 70, 229, 0.95) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      border-bottom-right-radius: 6px;
-      box-shadow: 0 8px 22px rgba(126, 34, 206, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-      text-shadow: 0 1px 1px rgba(0,0,0,0.2);
-    }
-
-    .message.other {
-      align-self: flex-start;
-      background: rgba(30, 38, 64, 0.95);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #f8fafc;
-      border-bottom-left-radius: 6px;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-
-    .message-user {
-      font-size: 11px;
-      font-weight: 700;
-      opacity: 0.9;
-      margin-bottom: 4px;
-      color: #f472b6;
-      letter-spacing: -0.1px;
-    }
-
-    .message.own .message-user {
-      color: #e0e7ff;
-    }
-
-    .message-file img {
-      max-width: 100%;
-      max-height: 220px;
-      border-radius: 16px;
-      display: block;
-      margin-top: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      cursor: pointer;
-    }
-
-    .file-download-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(0, 0, 0, 0.3);
-      padding: 8px 12px;
-      border-radius: 12px;
-      color: white;
-      text-decoration: none;
-      font-size: 12px;
-      margin-top: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      transition: background 0.2s;
-    }
-
-    .voice-note-player {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 8px;
-      background: rgba(0,0,0,0.3);
-      padding: 6px 12px;
-      border-radius: 16px;
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .voice-note-player audio {
-      height: 32px;
-      max-width: 200px;
-      outline: none;
-    }
-
-    .message-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 2px;
-    }
-
-    .message-actions {
-      display: flex;
-      gap: 4px;
-      opacity: 0.85;
-    }
-
-    .action-btn {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
-      padding: 3px 7px;
-      font-size: 12px;
-      cursor: pointer;
-      color: #fff;
-      transition: transform 0.15s ease, background 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .action-btn:hover {
-      background: rgba(255, 255, 255, 0.25);
-      transform: scale(1.08);
-    }
-
-    .reactions-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 8px;
-    }
-
-    .reaction-badge {
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 3px 8px;
-      font-size: 11px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      backdrop-filter: blur(10px);
-    }
-
-    .reaction-badge.active {
-      border-color: #c084fc;
-      background: rgba(168, 85, 247, 0.4);
-      box-shadow: 0 0 10px rgba(168, 85, 247, 0.4);
-    }
-
-    .reaction-popover {
-      position: absolute;
-      background: rgba(24, 28, 50, 0.98);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      border-radius: 24px;
-      padding: 8px 14px;
-      display: flex;
-      gap: 10px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      z-index: 300;
-      white-space: nowrap;
-      animation: popIn 0.18s ease-out;
-    }
-
-    .message.own .reaction-popover { right: 0; }
-    .message.other .reaction-popover { left: 0; }
-
-    @keyframes popIn {
-      from { opacity: 0; transform: scale(0.8); }
-      to { opacity: 1; transform: scale(1); }
-    }
-
-    .reaction-popover.popover-top { bottom: calc(100% + 8px); }
-    .reaction-popover.popover-bottom { top: calc(100% + 8px); }
-
-    .reaction-popover span {
-      cursor: pointer;
-      font-size: 20px;
-      transition: transform 0.15s ease;
-    }
-
-    .reaction-popover span:hover { transform: scale(1.3); }
-
-    #emoji-picker {
-      position: absolute;
-      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-      left: 14px;
-      background: rgba(20, 24, 42, 0.98);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 24px;
-      padding: 14px;
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 10px;
-      box-shadow: 0 15px 35px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      z-index: 100;
-    }
-
-    .emoji-item {
-      font-size: 22px;
-      cursor: pointer;
-      text-align: center;
-      padding: 6px;
-      border-radius: 12px;
-      transition: transform 0.15s ease;
-    }
-
-    .emoji-item:hover {
-      background: rgba(255, 255, 255, 0.1);
-      transform: scale(1.2);
-    }
-
-    .create-room-btn {
-      width: 100%;
-      margin: 12px 0;
-      padding: 12px;
-      background: rgba(168, 85, 247, 0.15);
-      border: 1px dashed rgba(168, 85, 247, 0.4);
-      border-radius: 16px;
-      color: #e9d5ff;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: background 0.2s;
-    }
-
-    .message-time {
-      font-size: 10px;
-      opacity: 0.65;
-      text-align: right;
-      margin-top: 4px;
-    }
-
-    #typing-indicator {
-      height: 22px;
-      line-height: 22px;
-      opacity: 0;
-      padding: 0 20px;
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.6);
-      font-style: italic;
-      transition: opacity 0.2s ease;
-      pointer-events: none;
-      flex-shrink: 0;
-    }
-
-    #typing-indicator.visible {
-      opacity: 1;
-    }
-
-    #input-area {
-      padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
-      margin: 0;
-      width: 100%;
-      max-width: 100%;
-      border-radius: 0;
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      background: rgba(15, 18, 30, 0.8);
-      border: none;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      flex-shrink: 0;
-      box-shadow: 0 -4px 25px rgba(0, 0, 0, 0.3);
-    }
-
-    #message-input {
-      flex: 1;
-      min-width: 0;
-      border-radius: 18px;
-      margin-bottom: 0;
-      padding: 11px 16px;
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 14px;
-      color: white;
-    }
-
-    #file-input { display: none; }
-
-    .recording-indicator {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      color: #ef4444;
-      font-weight: 600;
-      font-size: 13px;
-      flex: 1;
-      padding: 0 10px;
-    }
-
-    .recording-dot {
-      width: 10px;
-      height: 10px;
-      background: #ef4444;
-      border-radius: 50%;
-      animation: pulse 1s infinite alternate;
-    }
-
-    @keyframes pulse {
-      from { opacity: 0.3; }
-      to { opacity: 1; }
-    }
-
-    #call-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 100dvh;
-      background: rgba(10, 12, 22, 0.95);
-      backdrop-filter: blur(35px);
-      -webkit-backdrop-filter: blur(35px);
-      z-index: 999;
-      display: none;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 40px 24px;
-    }
-
-    #call-header { text-align: center; }
-
-    #call-status {
-      font-size: 22px;
-      font-weight: 700;
-      margin-top: 8px;
-      letter-spacing: -0.4px;
-    }
-
-    #call-user-name {
-      font-size: 15px;
-      color: rgba(255, 255, 255, 0.7);
-      margin-top: 6px;
-    }
-
-    #call-timer {
-      font-size: 14px;
-      color: #c084fc;
-      margin-top: 6px;
-      font-weight: 600;
-    }
-
-    #video-container {
-      position: relative;
-      flex: 1;
-      margin: 20px 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: rgba(0, 0, 0, 0.6);
-      border-radius: 32px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-
-    .audio-avatar-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-
-    .audio-avatar-circle {
-      width: 100px;
-      height: 100px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.5) 0%, rgba(99, 102, 241, 0.5) 100%);
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 48px;
-      box-shadow: 0 0 40px rgba(168, 85, 247, 0.4);
-      animation: pulseGlow 2s infinite ease-in-out;
-    }
-
-    @keyframes pulseGlow {
-      0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.5); }
-      70% { box-shadow: 0 0 0 25px rgba(168, 85, 247, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
-    }
-
-    #remote-video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    #local-video {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      width: 110px;
-      height: 155px;
-      object-fit: cover;
-      border-radius: 20px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
-    }
-
-    .call-controls {
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      margin-bottom: 10px;
-    }
-
-    .call-action-btn {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: white;
-      font-size: 22px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.2s ease;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-
-    .call-action-btn:hover { transform: scale(1.08); }
-    .call-action-btn.off {
-      background: rgba(239, 68, 68, 0.85) !important;
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    #accept-call-btn { background: #22c55e; display: none; }
-    #end-call-btn { background: #ef4444; }
-    #toggle-mic-btn, #toggle-cam-btn { background: rgba(255, 255, 255, 0.1); }
-
-    #toast {
-      position: fixed;
-      top: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(20, 24, 42, 0.98);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      color: #fff;
-      padding: 12px 22px;
-      border-radius: 24px;
-      font-size: 13.5px;
-      font-weight: 500;
-      z-index: 1000;
-      display: none;
-      box-shadow: 0 15px 35px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      animation: popIn 0.2s ease-out;
-    }
-
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(10, 12, 22, 0.85);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      z-index: 800;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .modal-card {
-      background: linear-gradient(135deg, rgba(20, 24, 42, 0.8) 0%, rgba(10, 12, 22, 0.6) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 32px;
-      padding: 32px 26px;
-      width: 100%;
-      max-width: 440px;
-      max-height: 90vh;
-      overflow-y: auto;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      position: relative;
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 22px;
-    }
-
-    .modal-title {
-      font-size: 20px;
-      font-weight: 700;
-      background: linear-gradient(135deg, #ffffff 0%, #d8b4fe 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .form-group {
-      margin-bottom: 18px;
-      text-align: left;
-    }
-
-    .form-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.7);
-      margin-bottom: 8px;
-      display: block;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    select.form-input, input[type="date"].form-input, textarea.form-input {
-      width: 100%;
-      padding: 12px 16px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(0, 0, 0, 0.4);
-      color: #fff;
-      font-size: 14px;
-      outline: none;
-      transition: border 0.2s ease;
-      color-scheme: dark;
-    }
-
-    textarea.form-input {
-      resize: vertical;
-      min-height: 80px;
-    }
-
-    .photo-upload-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-
-    .user-avatar-img {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      flex-shrink: 0;
-    }
-
-    .profile-card-header {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-
-    .profile-card-avatar {
-      width: 90px;
-      height: 90px;
-      border-radius: 50%;
-      object-fit: cover;
-      font-size: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.05);
-      border: 2px solid rgba(192, 132, 252, 0.5);
-      box-shadow: 0 0 25px rgba(168, 85, 247, 0.3);
-    }
-
-    .role-badge {
-      display: inline-block;
-      padding: 4px 12px;
-      border-radius: 20px;
-      background: rgba(168, 85, 247, 0.2);
-      border: 1px solid rgba(168, 85, 247, 0.4);
-      color: #e9d5ff;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .profile-detail-item {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 16px;
-      padding: 14px 18px;
-      margin-bottom: 12px;
-      font-size: 14px;
-    }
-
-    .profile-detail-label {
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.5);
-      margin-bottom: 6px;
-      text-transform: uppercase;
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Ambient Light Background Blobs -->
-  <div class="ambient-background">
-    <div class="liquid-blob blob-1"></div>
-    <div class="liquid-blob blob-2"></div>
-    <div class="liquid-blob blob-3"></div>
-  </div>
-
-  <div id="app">
-    <div id="toast"></div>
-
-    <!-- Auth View -->
-    <div id="auth-screen">
-      <div class="liquid-glass-card">
-        <h2 class="auth-title">Семейный Чат</h2>
-        <p class="auth-subtitle">Liquid Glass Interface</p>
-
-        <div class="avatar-picker" id="avatar-picker">
-          <div class="avatar-option selected" data-avatar="👨‍👩‍👧‍👦">👨‍👩‍👧‍👦</div>
-          <div class="avatar-option" data-avatar="👨">👨</div>
-          <div class="avatar-option" data-avatar="👩">👩</div>
-          <div class="avatar-option" data-avatar="👧">👧</div>
-          <div class="avatar-option" data-avatar="👦">👦</div>
-        </div>
-
-        <form id="auth-form">
-          <input type="text" id="family-id-input" placeholder="Код семьи (напр. family-123)..." value="family-123" required autocomplete="off">
-          <input type="text" id="username-input" placeholder="Ваше имя (напр. Мама)..." required autocomplete="off">
-          <button type="submit" id="login-submit-btn" class="btn">Войти в семейный чат</button>
-        </form>
-      </div>
-    </div>
-
-    <!-- Chat Screen -->
-    <div id="chat-screen">
-      <div id="header">
-        <div class="header-info">
-          <button class="icon-btn" id="menu-btn" title="Меню">💬</button>
-          <div id="chat-title">
-            <span id="current-chat-name">Общий чат</span>
-            <span id="chat-subtitle">
-              <span class="status-indicator-dot" id="network-status-dot"></span>
-              <span id="chat-status-text">Соединение...</span>
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button class="icon-btn" id="audio-call-btn" title="Аудиозвонок">📞</button>
-          <button class="icon-btn" id="video-call-btn" title="Видеозвонок">📹</button>
-        </div>
-      </div>
-
-      <div id="sidebar-overlay"></div>
-      <div id="sidebar">
-        <div class="sidebar-header">
-          <h3>Семейные чаты</h3>
-          <button class="icon-btn" id="close-sidebar-btn">✖</button>
-        </div>
-
-        <button class="create-room-btn" id="create-room-btn">➕ Создать комнату</button>
-
-        <div class="sidebar-section">Каналы:</div>
-        <div id="rooms-list"></div>
-
-        <div class="sidebar-section">Участники онлайн:</div>
-        <div id="users-list"></div>
-
-        <button class="btn" id="open-my-profile-btn" style="margin-top: auto; margin-bottom: 12px; background: rgba(168, 85, 247, 0.2); border-color: rgba(168, 85, 247, 0.4);">👤 Мой профиль</button>
-        <button class="btn" id="logout-btn" style="background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5;">Выйти</button>
-      </div>
-
-      <div id="messages"></div>
-      <div id="typing-indicator"></div>
-
-      <!-- Emoji Picker Panel -->
-      <div id="emoji-picker" style="display: none;">
-        <span class="emoji-item">😀</span>
-        <span class="emoji-item">😂</span>
-        <span class="emoji-item">😍</span>
-        <span class="emoji-item">😎</span>
-        <span class="emoji-item">👍</span>
-        <span class="emoji-item">❤️</span>
-        <span class="emoji-item">🎉</span>
-        <span class="emoji-item">🔥</span>
-        <span class="emoji-item">🙌</span>
-        <span class="emoji-item">🥳</span>
-        <span class="emoji-item">🙏</span>
-        <span class="emoji-item">💡</span>
-        <span class="emoji-item">🏡</span>
-        <span class="emoji-item">🛒</span>
-        <span class="emoji-item">🍕</span>
-        <span class="emoji-item">⭐</span>
-        <span class="emoji-item">😮</span>
-        <span class="emoji-item">😢</span>
-      </div>
-
-      <!-- Input Toolbar with Voice Record Button -->
-      <div id="input-area">
-        <button class="icon-btn" id="emoji-btn" type="button" title="Эмодзи">😊</button>
-        <label for="file-input" class="icon-btn" style="cursor: pointer;" title="Прикрепить файл">📎</label>
-        <input type="file" id="file-input">
-        
-        <input type="text" id="message-input" placeholder="Сообщение..." autocomplete="off">
-        
-        <div class="recording-indicator" id="recording-indicator">
-          <div class="recording-dot"></div>
-          <span id="recording-timer">00:00</span>
-        </div>
-
-        <button class="icon-btn" id="voice-rec-btn" type="button" title="Записать голосовое сообщение">🎤</button>
-        <button class="btn" id="send-btn" type="button" style="width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">➔</button>
-      </div>
-    </div>
-
-    <div id="call-overlay">
-      <div id="call-header">
-        <div id="call-status">Звонок...</div>
-        <div id="call-user-name">Соединение...</div>
-        <div id="call-timer">00:00</div>
-      </div>
-
-      <div id="video-container">
-        <div id="audio-avatar" class="audio-avatar-container" style="display: none;">
-          <div class="audio-avatar-circle" id="call-avatar-icon">👤</div>
-        </div>
-        <video id="remote-video" autoplay playsinline></video>
-        <video id="local-video" autoplay playsinline muted></video>
-      </div>
-
-      <div class="call-controls">
-        <button class="call-action-btn" id="toggle-mic-btn" title="Микрофон">🎙️</button>
-        <button class="call-action-btn" id="accept-call-btn" title="Ответить">📞</button>
-        <button class="call-action-btn" id="toggle-cam-btn" title="Камера">📷</button>
-        <button class="call-action-btn" id="end-call-btn" title="Завершить">✖</button>
-      </div>
-    </div>
-
-    <div id="profile-modal" class="modal-overlay">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h3 class="modal-title">Мой профиль</h3>
-          <button class="icon-btn" id="close-profile-modal">✖</button>
-        </div>
-
-        <div class="photo-upload-container">
-          <div id="profile-photo-preview" class="profile-card-avatar">👤</div>
-          <label for="profile-photo-input" class="btn" style="padding: 8px 16px; font-size: 12px; width: auto; background: rgba(255,255,255,0.1);">📷 Загрузить фото</label>
-          <input type="file" id="profile-photo-input" accept="image/*" style="display: none;">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Роль в семье</label>
-          <select id="profile-role-input" class="form-input">
-            <option value="Мама">👩 Мама</option>
-            <option value="Папа">👨 Папа</option>
-            <option value="Дочка">👧 Дочка</option>
-            <option value="Сын">👦 Сын</option>
-            <option value="Бабушка">👵 Бабушка</option>
-            <option value="Дедушка">👴 Дедушка</option>
-            <option value="Родственник">👤 Родственник</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Дата рождения</label>
-          <input type="date" id="profile-dob-input" class="form-input">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">О себе / Статус</label>
-          <textarea id="profile-bio-input" class="form-input" placeholder="Расскажите о себе..."></textarea>
-        </div>
-
-        <button class="btn" id="save-profile-btn" style="margin-top: 12px;">Сохранить изменения</button>
-      </div>
-    </div>
-
-    <!-- View Member Profile Modal -->
-    <div id="view-profile-modal" class="modal-overlay">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h3 class="modal-title">Профиль участника</h3>
-          <button class="icon-btn" id="close-view-profile-modal">✖</button>
-        </div>
-
-        <div class="profile-card-header">
-          <div id="view-user-avatar" class="profile-card-avatar">👤</div>
-          <h2 id="view-user-name" style="font-size: 22px; font-weight: 700;">—</h2>
-          <span id="view-user-role" class="role-badge">Член семьи</span>
-        </div>
-
-        <div class="profile-detail-item">
-          <div class="profile-detail-label">🎂 Дата рождения</div>
-          <div id="view-user-dob">—</div>
-        </div>
-
-        <div class="profile-detail-item">
-          <div class="profile-detail-label">📝 О себе</div>
-          <div id="view-user-bio" style="line-height: 1.5;">—</div>
-        </div>
-
-        <button class="btn" id="view-user-call-btn" style="margin-top: 16px;">📞 Позвонить</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const $ = (id) => document.getElementById(id);
-
-    const authScreen = $('auth-screen');
-    const chatScreen = $('chat-screen');
-    const usernameInput = $('username-input');
-    const familyIdInput = $('family-id-input');
-    const authForm = $('auth-form');
-    const logoutBtn = $('logout-btn');
-    const avatarOptions = document.querySelectorAll('.avatar-option');
-    const usersListContainer = $('users-list');
-    const roomsListContainer = $('rooms-list');
-    const messagesDiv = $('messages');
-    const typingIndicator = $('typing-indicator');
-    const emojiPicker = $('emoji-picker');
-    const emojiBtn = $('emoji-btn');
-    const sendBtn = $('send-btn');
-    const messageInput = $('message-input');
-    const fileInput = $('file-input');
-    const menuBtn = $('menu-btn');
-    const sidebar = $('sidebar');
-    const sidebarOverlay = $('sidebar-overlay');
-    const closeSidebarBtn = $('close-sidebar-btn');
-    const createRoomBtn = $('create-room-btn');
-    const audioCallBtn = $('audio-call-btn');
-    const videoCallBtn = $('video-call-btn');
-    const currentChatName = $('current-chat-name');
-    const chatStatusText = $('chat-status-text');
-    const networkStatusDot = $('network-status-dot');
-    const toast = $('toast');
-
-    // Voice Notes Elements
-    const voiceRecBtn = $('voice-rec-btn');
-    const recordingIndicator = $('recording-indicator');
-    const recordingTimer = $('recording-timer');
-    let mediaRecorder = null;
-    let audioChunks = [];
-    let isRecording = false;
-    let recTimerInterval = null;
-    let recSeconds = 0;
-
-    // Call UI elements
-    const callOverlay = $('call-overlay');
-    const callStatus = $('call-status');
-    const callUserName = $('call-user-name');
-    const callTimer = $('call-timer');
-    const remoteVideo = $('remote-video');
-    const localVideo = $('local-video');
-    const acceptCallBtn = $('accept-call-btn');
-    const endCallBtn = $('end-call-btn');
-    const toggleMicBtn = $('toggle-mic-btn');
-    const toggleCamBtn = $('toggle-cam-btn');
-    const audioAvatar = $('audio-avatar');
-    const callAvatarIcon = $('call-avatar-icon');
-
-    // Profile Modal Elements
-    const profileModal = $('profile-modal');
-    const openMyProfileBtn = $('open-my-profile-btn');
-    const closeProfileModal = $('close-profile-modal');
-    const saveProfileBtn = $('save-profile-btn');
-    const profilePhotoInput = $('profile-photo-input');
-    const profilePhotoPreview = $('profile-photo-preview');
-    const profileRoleInput = $('profile-role-input');
-    const profileDobInput = $('profile-dob-input');
-    const profileBioInput = $('profile-bio-input');
-
-    const viewProfileModal = $('view-profile-modal');
-    const closeViewProfileModal = $('close-view-profile-modal');
-    const viewUserAvatar = $('view-user-avatar');
-    const viewUserName = $('view-user-name');
-    const viewUserRole = $('view-user-role');
-    const viewUserDob = $('view-user-dob');
-    const viewUserBio = $('view-user-bio');
-    const viewUserCallBtn = $('view-user-call-btn');
-
-    // State Variables
-    let currentUser = localStorage.getItem('chat_username') || '';
-    let familyCode = localStorage.getItem('chat_family_code') || 'family-123';
-    let selectedAvatar = localStorage.getItem('chat_avatar') || '👨‍👩‍👧‍👦';
-    let userPhoto = localStorage.getItem('chat_user_photo') || '';
-    let userRole = localStorage.getItem('chat_user_role') || 'Родственник';
-    let userDob = localStorage.getItem('chat_user_dob') || '';
-    let userBio = localStorage.getItem('chat_user_bio') || '';
-
-    let currentRoom = 'general';
-    let selectedTargetUser = null; 
-    let myPeer = null;
-    let peerConnections = {}; 
-    let activeCall = null; 
-    let localMediaStream = null;
-    let isAudioMuted = false;
-    let isVideoMuted = false;
-    let callTimerInterval = null;
-    let callSeconds = 0;
-
-    let onlineUsers = {}; 
-    let lastRenderedUsersHash = '';
-    let roomsList = JSON.parse(localStorage.getItem('chat_rooms_list')) || [{ id: 'general', name: 'Общий чат', icon: '💬' }];
-    let messagesHistory = JSON.parse(localStorage.getItem(`chat_msgs_${familyCode}`)) || []; 
-
-    const broadcastChan = new BroadcastChannel(`family_chat_${familyCode}`);
-
-    window.addEventListener('storage', (e) => {
-      if (e.key === `chat_msgs_${familyCode}`) {
-        messagesHistory = JSON.parse(e.newValue || '[]');
-        renderMessages();
-      }
-    });
-
-    let ringtoneAudioContext = null;
-    let ringtoneInterval = null;
-
-    function startRingtone() {
-      try {
-        stopRingtone();
-        ringtoneAudioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const playTone = () => {
-          if (!ringtoneAudioContext) return;
-          const osc = ringtoneAudioContext.createOscillator();
-          const gain = ringtoneAudioContext.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(440, ringtoneAudioContext.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(880, ringtoneAudioContext.currentTime + 0.4);
-          gain.gain.setValueAtTime(0.15, ringtoneAudioContext.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.01, ringtoneAudioContext.currentTime + 0.4);
-          osc.connect(gain);
-          gain.connect(ringtoneAudioContext.destination);
-          osc.start();
-          osc.stop(ringtoneAudioContext.currentTime + 0.4);
-        };
-        playTone();
-        ringtoneInterval = setInterval(playTone, 1500);
-      } catch (e) {}
-    }
-
-    function stopRingtone() {
-      if (ringtoneInterval) clearInterval(ringtoneInterval);
-      if (ringtoneAudioContext) {
-        try { ringtoneAudioContext.close(); } catch(e){}
-        ringtoneAudioContext = null;
-      }
-    }
-
-    function showToast(msg) {
-      toast.innerText = msg;
-      toast.style.display = 'block';
-      setTimeout(() => { toast.style.display = 'none'; }, 3000);
-    }
-
-    function updateNetworkStatus(status) {
-      if (!chatStatusText || !networkStatusDot) return;
-      networkStatusDot.className = 'status-indicator-dot';
-      chatStatusText.innerText = 'P2P + WebRTC В сети';
-      chatStatusText.style.color = '#4ade80';
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    function readFileAsBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    avatarOptions.forEach(option => {
-      option.addEventListener('click', () => {
-        avatarOptions.forEach(opt => opt.classList.remove('selected'));
-        option.classList.add('selected');
-        selectedAvatar = option.dataset.avatar;
-      });
-    });
-
-    function getPeerId(name, famCode) {
-      const cleanFam = famCode.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-      const cleanUser = btoa(encodeURIComponent(name)).replace(/[^a-zA-Z0-9]/g, '_');
-      return `fam_${cleanFam}_${cleanUser}`;
-    }
-
-    function handleLogin(e) {
-      if (e) e.preventDefault();
-      const name = usernameInput.value.trim();
-      const fam = familyIdInput.value.trim();
-      if (!name || !fam) {
-        showToast('Введите ваше имя и код семьи');
-        return;
-      }
-
-      currentUser = name;
-      familyCode = fam;
-      localStorage.setItem('chat_username', currentUser);
-      localStorage.setItem('chat_family_code', familyCode);
-      localStorage.setItem('chat_avatar', selectedAvatar);
-
-      messagesHistory = JSON.parse(localStorage.getItem(`chat_msgs_${familyCode}`)) || [];
-
-      authScreen.style.display = 'none';
-      chatScreen.style.display = 'flex';
-
-      initPeerJS();
-      renderRooms();
-      renderMessages();
-    }
-
-    authForm.addEventListener('submit', handleLogin);
-
-    logoutBtn.addEventListener('click', () => {
-      localStorage.removeItem('chat_username');
-      location.reload();
-    });
-
-    function initPeerJS() {
-      const myPeerId = getPeerId(currentUser, familyCode);
-
-      broadcastChan.onmessage = (event) => {
-        handleIncomingData(event.data);
-      };
-
-      if (typeof Peer === 'undefined') {
-        updateNetworkStatus('local');
-        broadcastPresence();
-        setInterval(broadcastPresence, 3000);
-        return;
-      }
-
-      try {
-        myPeer = new Peer(myPeerId, {
-          debug: 1,
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        });
-
-        myPeer.on('open', () => {
-          updateNetworkStatus('online');
-          broadcastPresence();
-          setInterval(broadcastPresence, 3000); 
-        });
-
-        myPeer.on('disconnected', () => {
-          updateNetworkStatus('online');
-          setTimeout(() => {
-             if (myPeer && myPeer.disconnected && !myPeer.destroyed) {
-                myPeer.reconnect();
-             }
-          }, 2000);
-        });
-
-        myPeer.on('connection', (conn) => {
-          setupDataConnection(conn);
-        });
-
-        myPeer.on('call', (call) => {
-          handleIncomingMediaCall(call);
-        });
-
-        myPeer.on('error', (err) => {
-          console.warn('PeerJS Error:', err);
-          updateNetworkStatus('online');
-          if (err.type === 'network' || err.type === 'server-error') {
-            setTimeout(() => { if (myPeer && !myPeer.destroyed) myPeer.reconnect(); }, 5000);
-          }
-        });
-      } catch (err) {
-        updateNetworkStatus('local');
-        broadcastPresence();
-        setInterval(broadcastPresence, 3000);
-      }
-    }
-
-    function broadcastPresence() {
-      const payload = {
-        type: 'presence',
-        user: currentUser,
-        avatar: selectedAvatar,
-        photo: userPhoto,
-        role: userRole,
-        dob: userDob,
-        bio: userBio,
-        peerId: getPeerId(currentUser, familyCode),
-        timestamp: Date.now()
-      };
-
-      broadcastChan.postMessage(payload);
-
-      Object.values(peerConnections).forEach(conn => {
-        if (conn.open) conn.send(payload);
-      });
-
-      cleanOfflineUsers();
-    }
-
-    function setupDataConnection(conn) {
-      peerConnections[conn.peer] = conn;
-
-      conn.on('open', () => {
-        conn.send({
-          type: 'presence',
-          user: currentUser,
-          avatar: selectedAvatar,
-          photo: userPhoto,
-          role: userRole,
-          dob: userDob,
-          bio: userBio,
-          peerId: myPeer ? myPeer.id : getPeerId(currentUser, familyCode),
-          timestamp: Date.now()
-        });
-      });
-
-      conn.on('data', (data) => {
-        handleIncomingData(data);
-      });
-
-      conn.on('close', () => {
-        delete peerConnections[conn.peer];
-      });
-    }
-
-    function handleIncomingData(data) {
-      if (!data || !data.type) return;
-
-      if (data.type === 'presence') {
-        if (data.user && data.user !== currentUser) {
-          onlineUsers[data.user] = {
-            name: data.user,
-            avatar: data.avatar || '👤',
-            photo: data.photo || '',
-            role: data.role || 'Член семьи',
-            dob: data.dob || '',
-            bio: data.bio || '',
-            peerId: data.peerId,
-            lastSeen: Date.now()
-          };
-          renderUsersList();
-        }
-      } else if (data.type === 'message') {
-        const msg = data.message;
-        if (!messagesHistory.some(m => m.id === msg.id)) {
-          messagesHistory.push(msg);
-          saveMessagesHistory();
-          if (shouldShowMsg(msg)) appendMessageUI(msg, true);
-        }
-      } else if (data.type === 'delete-message') {
-        messagesHistory = messagesHistory.filter(m => m.id !== data.messageId);
-        saveMessagesHistory();
-        renderMessages();
-      } else if (data.type === 'reaction') {
-        const msg = messagesHistory.find(m => m.id === data.messageId);
-        if (msg) {
-          if (!msg.reactions) msg.reactions = {};
-          msg.reactions[data.user] = data.emoji;
-          saveMessagesHistory();
-          const msgEl = document.getElementById(`msg-${data.messageId}`);
-          if (msgEl) updateReactionsUI(msgEl, msg.reactions, msg.id);
-        }
-      } else if (data.type === 'typing') {
-        if (data.user !== currentUser) {
-          typingIndicator.innerText = `${data.user} печатает...`;
-          typingIndicator.classList.add('visible');
-          clearTimeout(window.typingTimeout);
-          window.typingTimeout = setTimeout(() => { 
-            typingIndicator.classList.remove('visible'); 
-          }, 2000);
-        }
-      } else if (data.type === 'end-call') {
-        endCall(false);
-      }
-    }
-
-    function cleanOfflineUsers() {
-      const now = Date.now();
-      let updated = false;
-      Object.keys(onlineUsers).forEach(u => {
-        if (now - onlineUsers[u].lastSeen > 9000) {
-          delete onlineUsers[u];
-          updated = true;
-        }
-      });
-      if (updated) renderUsersList();
-    }
-
-    function renderRooms() {
-      roomsListContainer.innerHTML = '';
-      roomsList.forEach(r => {
-        const item = document.createElement('div');
-        item.className = `chat-item ${currentRoom === r.id && !selectedTargetUser ? 'active' : ''}`;
-        item.innerHTML = `
-          <div class="user-item-info">
-            <span>${r.icon || '💬'}</span>
-            <span>${escapeHtml(r.name)}</span>
-          </div>
-        `;
-        item.addEventListener('click', () => {
-          selectRoom(r.id, r.name);
-        });
-        roomsListContainer.appendChild(item);
-      });
-    }
-
-    function selectRoom(roomId, roomName) {
-      currentRoom = roomId;
-      selectedTargetUser = null;
-      currentChatName.innerText = roomName;
-      renderRooms();
-      renderUsersList();
-      renderMessages();
-      closeSidebar();
-    }
-
-    function selectUserChat(username, avatar) {
-      selectedTargetUser = username;
-      currentChatName.innerText = `ЛС: ${username}`;
-      renderRooms();
-      renderUsersList();
-      renderMessages();
-      closeSidebar();
-    }
-
-    function renderUsersList() {
-      const users = Object.values(onlineUsers).sort((a, b) => a.name.localeCompare(b.name));
-      const currentHash = JSON.stringify(users.map(u => ({ name: u.name, avatar: u.avatar, photo: u.photo, role: u.role }))) + `_selected_${selectedTargetUser}`;
-      
-      if (currentHash === lastRenderedUsersHash) return;
-      lastRenderedUsersHash = currentHash;
-
-      if (users.length === 0) {
-        usersListContainer.innerHTML = `<div style="font-size: 12px; color: rgba(255,255,255,0.4); padding: 8px 4px;">Пока нет других участников в сети</div>`;
-        return;
-      }
-
-      const fragment = document.createDocumentFragment();
-
-      users.forEach(u => {
-        const item = document.createElement('div');
-        item.className = `chat-item ${selectedTargetUser === u.name ? 'active' : ''}`;
-        
-        let avatarHTML = `<span>${u.avatar || '👤'}</span>`;
-        if (u.photo) {
-          avatarHTML = `<img src="${u.photo}" class="user-avatar-img" alt="avatar">`;
-        }
-
-        item.innerHTML = `
-          <div class="user-item-info">
-            ${avatarHTML}
-            <div style="display: flex; flex-direction: column; overflow: hidden; gap: 2px;">
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(u.name)}</span>
-              <span style="font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(u.role || 'Член семьи')}</span>
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <button class="action-btn view-p-btn" title="Профиль">ℹ️</button>
-            <div class="status-dot"></div>
-          </div>
-        `;
-
-        item.querySelector('.view-p-btn').addEventListener('click', (e) => {
-          e.stopPropagation();
-          openUserProfileModal(u.name);
-        });
-
-        item.addEventListener('click', () => {
-          selectUserChat(u.name, u.avatar);
-        });
-        fragment.appendChild(item);
-      });
-
-      usersListContainer.innerHTML = '';
-      usersListContainer.appendChild(fragment);
-    }
-
-    voiceRecBtn.addEventListener('click', async () => {
-      if (!isRecording) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          
-          let mimeType = 'audio/webm';
-          if (!MediaRecorder.isTypeSupported(mimeType)) {
-            mimeType = 'audio/mp4';
-            if (!MediaRecorder.isTypeSupported(mimeType)) {
-              mimeType = '';
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#050505">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terra">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Terra Browser</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифтов Inter и Caveat (для рукописного логотипа в стиле фото) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Подключение иконок Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        script: ['Caveat', 'cursive'],
+                    },
+                    colors: {
+                        terra: {
+                            bg: '#050505',
+                            surface: '#1C1C1E',
+                            surfaceHover: '#2C2C2E',
+                            accent: '#F02D16',
+                            accentHover: '#D6240F',
+                            muted: '#8E8E93'
+                        }
+                    }
+                }
             }
-          }
-          const options = mimeType ? { mimeType } : {};
-          
-          mediaRecorder = new MediaRecorder(stream, options);
-          audioChunks = [];
+        }
+    </script>
+    <style>
+        /* Кастомные стили для плавности и нативного ощущения приложения */
+        body {
+            background-color: #050505;
+            color: #FFFFFF;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
 
-          mediaRecorder.ondataavailable = (e) => {
-            if (e.data.size > 0) audioChunks.push(e.data);
-          };
+        /* Скрытие полосы прокрутки для горизонтальных списков */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
 
-          mediaRecorder.onstop = async () => {
-            const audioBlob = new Blob(audioChunks, { type: mimeType || 'audio/webm' });
-            const reader = new FileReader();
-            reader.readAsDataURL(audioBlob);
-            reader.onloadend = () => {
-              const base64Audio = reader.result;
-              sendVoiceNote(base64Audio);
+        /* Эффект матового стекла для плавающих панелей как на скриншоте */
+        .glass-dock {
+            background: rgba(28, 28, 30, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Анимация появления модальных окон */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Анимация индикатора загрузки страницы */
+        @keyframes loadingBar {
+            0% { width: 0%; opacity: 1; }
+            50% { width: 70%; opacity: 1; }
+            100% { width: 100%; opacity: 0; }
+        }
+        .loading-active {
+            animation: loadingBar 0.8s ease-out forwards;
+        }
+
+        /* Анимация стартового экрана приложения (Splash Screen) */
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
+        .splash-logo {
+            animation: pulseGlow 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between bg-terra-bg text-white relative">
+
+    <!-- ЭКРАН ЗАГРУЗКИ ПРИЛОЖЕНИЯ (SPLASH SCREEN) -->
+    <div id="splash-screen" class="fixed inset-0 z-[100] bg-[#050505] flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="w-24 h-24 rounded-[28px] bg-gradient-to-br from-terra-accent to-[#991506] flex items-center justify-center shadow-2xl shadow-terra-accent/40 mb-5 splash-logo">
+            <span class="font-script text-5xl font-bold text-white transform -rotate-3">Terra</span>
+        </div>
+        <div class="text-xs tracking-[0.25em] uppercase text-terra-muted font-semibold">Mobile Browser App</div>
+        <div class="w-32 h-1 bg-terra-surface rounded-full overflow-hidden mt-6">
+            <div class="h-full bg-terra-accent rounded-full animate-[loadingBar_1.1s_ease-in-out_forwards]"></div>
+        </div>
+    </div>
+
+    <!-- БАННЕР УСТАНОВКИ ПРИЛОЖЕНИЯ НА ЭКРАН ДОМОЙ -->
+    <div id="install-banner" class="hidden fixed top-16 inset-x-4 z-40 max-w-md mx-auto bg-terra-surface/95 backdrop-blur-xl border border-terra-accent/40 rounded-3xl p-3.5 shadow-2xl flex items-center justify-between gap-3 animate-slide-up">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-terra-accent flex items-center justify-center shrink-0">
+                <span class="font-script text-2xl font-bold text-white">Terra</span>
+            </div>
+            <div>
+                <div class="text-sm font-bold text-white leading-tight">Установить Terra</div>
+                <div class="text-[11px] text-terra-muted">Добавить приложение на экран «Домой»</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button onclick="triggerAppInstall()" class="px-3.5 py-2 rounded-full bg-terra-accent hover:bg-terra-accentHover text-white text-xs font-semibold transition">
+                Установить
+            </button>
+            <button onclick="dismissInstallBanner()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-terra-muted">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Линия прогресса загрузки сверху -->
+    <div id="loading-bar" class="fixed top-0 left-0 h-1 bg-terra-accent z-50 w-0 pointer-events-none"></div>
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ (В стиле шапки с фото: слева меню, по центру логотип Terra, справа быстрое действие / AI) -->
+    <header id="top-header" class="flex items-center justify-between px-4 pt-3 pb-2 z-20 shrink-0">
+        <!-- Кнопка главного меню / настроек -->
+        <button onclick="toggleModal('menu-modal')" class="w-11 h-11 rounded-full bg-terra-surface hover:bg-terra-surfaceHover active:scale-95 transition flex items-center justify-center text-white shadow-md" aria-label="Меню">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Рукописный логотип Terra как на фото -->
+        <div onclick="goHome()" class="cursor-pointer flex items-center gap-1.5 group">
+            <span class="font-script text-4xl font-bold tracking-wider text-white group-hover:text-terra-accent transition transform -rotate-2">Terra</span>
+            <span id="incognito-badge" class="hidden text-[10px] uppercase font-bold tracking-wider bg-terra-surface text-terra-accent px-2 py-0.5 rounded-full border border-terra-accent/30">Инкогнито</span>
+        </div>
+
+        <!-- Правая акцентная круглая кнопка (как красная кнопка звонка на фото) -> Голосовой / ИИ поиск или Закладка -->
+        <button onclick="toggleBookmarkCurrent()" id="top-action-btn" class="w-11 h-11 rounded-full bg-terra-accent hover:bg-terra-accentHover active:scale-95 transition flex items-center justify-center text-white shadow-lg shadow-terra-accent/30" aria-label="В избранное">
+            <i id="top-action-icon" data-lucide="sparkles" class="w-5 h-5"></i>
+        </button>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ (Стартовая страница или WebView / Встроенные страницы) -->
+    <main id="viewport" class="flex-1 overflow-y-auto no-scrollbar relative px-4 pb-36">
+        
+        <!-- 1. СТАРТОВАЯ СТРАНИЦА TERRA (Когда открыта новая вкладка) -->
+        <div id="home-view" class="max-w-xl mx-auto pt-2 space-y-6">
+            
+            <!-- Баннер дня / Погода и быстрая сводка (в стиле большого скругленного баннера на фото) -->
+            <div class="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#2C2520] via-[#1C1C1E] to-[#121214] p-5 border border-white/10 shadow-xl">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="inline-block text-[11px] font-semibold uppercase tracking-wider text-terra-accent bg-terra-accent/15 px-2.5 py-1 rounded-full mb-2">Terra Главная</span>
+                        <h1 class="text-2xl font-bold leading-tight text-white">ИССЛЕДУЙТЕ СЕТЬ<br><span class="text-terra-muted font-normal text-lg">Быстро. Приватно. Стильно.</span></h1>
+                    </div>
+                    <div class="text-right bg-black/30 backdrop-blur-md px-3 py-2 rounded-2xl border border-white/5">
+                        <div class="text-xl font-bold text-white flex items-center justify-end gap-1">
+                            <i data-lucide="cloud-snow" class="w-5 h-5 text-terra-accent"></i> -6°
+                        </div>
+                        <div class="text-[11px] text-terra-muted">Минск • Ясно</div>
+                    </div>
+                </div>
+
+                <!-- Мини-пагинация и кнопки как на баннере с фото -->
+                <div class="mt-6 flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-6 h-1.5 rounded-full bg-white"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openSmartSummary()" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium backdrop-blur-md transition flex items-center gap-1.5">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-terra-accent"></i> Сводка дня
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Горизонтальные пилюли быстрого доступа (Стиль категорий "Осеннее меню", "Завтраки" с фото) -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-white">Быстрый доступ</h2>
+                    <button onclick="toggleModal('bookmarks-modal')" class="text-xs text-terra-muted hover:text-white flex items-center gap-1 transition">
+                        Все закладки <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <div id="quick-pills" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+                    <!-- Генерируется через JS -->
+                </div>
+            </div>
+
+            <!-- Популярные сайты / Рекомендации (Карточки в стиле "Новые блюда" с фото) -->
+            <div>
+                <h2 class="text-lg font-bold text-white mb-3">Рекомендуемое</h2>
+                <div id="recommendations-list" class="space-y-3">
+                    <!-- Карточка 1: Terra Pizza (Отсылка к фото) -->
+                    <div onclick="navigateTo('https://terrapizza.by')" class="bg-terra-surface/70 hover:bg-terra-surface active:scale-[0.99] transition p-3 rounded-[24px] flex items-center gap-3.5 cursor-pointer border border-white/5">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-terra-accent to-orange-500 flex flex-col items-center justify-center shrink-0 relative overflow-hidden">
+                            <span class="absolute top-1.5 left-1.5 bg-emerald-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">TOP</span>
+                            <span class="font-script text-2xl font-bold text-white">Terra</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-semibold text-white text-sm truncate">Terra Pizza — Доставка и меню</h3>
+                                <span class="text-[11px] text-terra-muted shrink-0">terrapizza.by</span>
+                            </div>
+                            <p class="text-xs text-terra-muted line-clamp-2 mt-1">Осеннее меню, пицца на тонком тесте, паста, закуски и быстрая доставка по городу.</p>
+                            <div class="flex items-center gap-1 mt-1.5 text-[11px] text-orange-400">
+                                <i data-lucide="flame" class="w-3 h-3"></i> Фирменный портал
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Карточка 2: Википедия -->
+                    <div onclick="navigateTo('https://ru.wikipedia.org')" class="bg-terra-surface/70 hover:bg-terra-surface active:scale-[0.99] transition p-3 rounded-[24px] flex items-center gap-3.5 cursor-pointer border border-white/5">
+                        <div class="w-20 h-20 rounded-2xl bg-[#262629] flex items-center justify-center shrink-0 relative">
+                            <span class="absolute top-1.5 left-1.5 bg-blue-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">INFO</span>
+                            <i data-lucide="book-open" class="w-8 h-8 text-white"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-semibold text-white text-sm truncate">Википедия — Свободная энциклопедия</h3>
+                                <span class="text-[11px] text-terra-muted shrink-0">wikipedia.org</span>
+                            </div>
+                            <p class="text-xs text-terra-muted line-clamp-2 mt-1">Миллионы статей на русском языке: наука, история, технологии, искусство и биографии.</p>
+                            <div class="flex items-center gap-1 mt-1.5 text-[11px] text-terra-muted">
+                                <i data-lucide="globe" class="w-3 h-3"></i> Открытая база знаний
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Карточка 3: Встроенный Terra AI Помощник -->
+                    <div onclick="toggleModal('ai-modal')" class="bg-terra-surface/70 hover:bg-terra-surface active:scale-[0.99] transition p-3 rounded-[24px] flex items-center gap-3.5 cursor-pointer border border-terra-accent/20">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#2C1614] to-terra-surface flex items-center justify-center shrink-0 relative border border-terra-accent/30">
+                            <span class="absolute top-1.5 left-1.5 bg-terra-accent text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">AI</span>
+                            <i data-lucide="bot" class="w-8 h-8 text-terra-accent"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-semibold text-white text-sm truncate">Terra AI Ассистент</h3>
+                                <span class="text-[11px] text-terra-accent shrink-0">Встроено</span>
+                            </div>
+                            <p class="text-xs text-terra-muted line-clamp-2 mt-1">Умный помощник прямо в браузере: ответит на вопросы, переведет текст или напишет код.</p>
+                            <div class="flex items-center gap-1 mt-1.5 text-[11px] text-terra-accent">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> Нажмите, чтобы спросить
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. ОБЛАСТЬ ПРОСМОТРА ВЕБ-СТРАНИЦЫ (Iframe + Встроенный Поисковик Terra + Заглушка) -->
+        <div id="web-view" class="hidden fixed inset-x-0 top-[60px] bottom-[132px] bg-white rounded-t-[28px] overflow-hidden shadow-2xl z-10 flex flex-col">
+            <!-- Панель предупреждения / режима чтения -->
+            <div id="iframe-banner" class="bg-terra-surface text-white px-4 py-2 text-xs flex items-center justify-between border-b border-white/10">
+                <div class="flex items-center gap-2 truncate">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span id="page-status-text" class="truncate text-terra-muted">Защищенное соединение • Блокировка трекеров активна</span>
+                </div>
+                <button onclick="openExternalFallback()" class="text-terra-accent font-medium shrink-0 ml-2 hover:underline">
+                    Открыть в новом окне ↗
+                </button>
+            </div>
+            
+            <!-- Контейнер Iframe и Встроенного Поиска -->
+            <div class="relative flex-1 w-full h-full bg-[#121214]">
+                <iframe id="browser-frame" class="w-full h-full border-0 bg-white" sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>
+                
+                <!-- ВСТРОЕННАЯ ПОИСКОВАЯ ВЫДАЧА TERRA SEARCH (Мгновенные результаты + ИИ) -->
+                <div id="search-results-view" class="hidden absolute inset-0 bg-terra-bg text-white p-4 sm:p-6 overflow-y-auto no-scrollbar">
+                    <div class="max-w-xl mx-auto space-y-4 pb-10">
+                        <div class="flex items-center justify-between bg-terra-surface px-4 py-2.5 rounded-2xl border border-white/10">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i data-lucide="search" class="w-4 h-4 text-terra-accent shrink-0"></i>
+                                <span id="search-query-display" class="text-sm font-semibold truncate">Поиск</span>
+                            </div>
+                            <span id="search-engine-badge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-terra-accent/20 text-terra-accent shrink-0">Terra Search</span>
+                        </div>
+
+                        <!-- Быстрый ИИ-ответ сверху выдачи -->
+                        <div id="search-ai-overview" class="bg-gradient-to-br from-[#261816] to-terra-surface p-4 rounded-3xl border border-terra-accent/30 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-1.5 text-xs font-bold text-terra-accent">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Быстрый ответ Terra
+                                </div>
+                                <span id="search-ai-status" class="text-[10px] text-terra-muted">Загрузка...</span>
+                            </div>
+                            <div id="search-ai-text" class="text-xs sm:text-sm text-white/90 leading-relaxed">Подбираем ответ по вашему запросу...</div>
+                        </div>
+
+                        <!-- Список найденных сайтов и прямых переходов -->
+                        <div id="search-links-container" class="space-y-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- Встроенный ридер / переход, если сайт запретил X-Frame-Options -->
+                <div id="reader-fallback" class="hidden absolute inset-0 bg-terra-bg text-white p-6 overflow-y-auto flex flex-col items-center justify-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-terra-surface flex items-center justify-center mb-4 text-terra-accent border border-white/10">
+                        <i data-lucide="globe" class="w-8 h-8"></i>
+                    </div>
+                    <h3 id="fallback-title" class="text-xl font-bold mb-1">Сайт готов к открытию</h3>
+                    <p id="fallback-url-display" class="text-xs text-terra-accent mb-3 truncate max-w-xs"></p>
+                    <p id="fallback-desc" class="text-xs sm:text-sm text-terra-muted max-w-md mb-6 leading-relaxed">
+                        Этот сайт защищен от встраивания в мини-окно браузера. Нажмите кнопку ниже, чтобы открыть его на весь экран, или прочитайте краткую сводку о сайте.
+                    </p>
+                    <div class="flex flex-wrap justify-center gap-3 w-full max-w-sm">
+                        <a id="fallback-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-5 rounded-full bg-terra-accent hover:bg-terra-accentHover text-white text-sm font-semibold transition flex items-center justify-center gap-2 shadow-lg shadow-terra-accent/25">
+                            Открыть сайт на весь экран <i data-lucide="external-link" class="w-4 h-4"></i>
+                        </a>
+                        <button onclick="askAiAboutUrl()" class="w-full py-3 px-5 rounded-full bg-terra-surface hover:bg-terra-surfaceHover text-white text-xs font-medium transition flex items-center justify-center gap-2 border border-white/10">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-terra-accent"></i> Что на этом сайте? (Terra AI)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- НИЖНИЙ ПЛАВАЮЩИЙ ДОК И АДРЕСНАЯ СТРОКА (Точно повторяет архитектуру скриншота!) -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 px-3 pb-3 pt-2 bg-gradient-to-t from-black via-black/95 to-transparent flex flex-col items-center gap-2.5">
+        
+        <!-- 1. Плавающая пилюля быстрых действий (Как красная кнопка "Меню" + 3 круглые иконки на фото) -->
+        <div class="glass-dock rounded-full p-1.5 flex items-center gap-1.5 shadow-2xl">
+            <!-- Главная акцентная пилюля (На фото: красная пилюля с иконкой и текстом) -->
+            <button onclick="focusUrlInput()" class="bg-terra-accent hover:bg-terra-accentHover active:scale-95 transition text-white px-5 py-2.5 rounded-full flex items-center gap-2 font-semibold text-sm shadow-lg shadow-terra-accent/25">
+                <i data-lucide="search" class="w-4 h-4"></i>
+                <span>Поиск</span>
+            </button>
+
+            <!-- Круглая кнопка 1: Вперед / Обновить -->
+            <button onclick="reloadOrForward()" id="btn-forward" class="w-10 h-10 rounded-full bg-terra-surface hover:bg-terra-surfaceHover active:scale-95 transition flex items-center justify-center text-white" title="Обновить / Вперед">
+                <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Круглая кнопка 2: Избранное / Закладки (Звездочка как на фото) -->
+            <button onclick="toggleModal('bookmarks-modal')" class="w-10 h-10 rounded-full bg-terra-surface hover:bg-terra-surfaceHover active:scale-95 transition flex items-center justify-center text-white" title="Закладки">
+                <i data-lucide="star" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Круглая кнопка 3: Загрузки и История (Иконка корзины/загрузок как на фото) -->
+            <button onclick="toggleModal('downloads-modal')" class="w-10 h-10 rounded-full bg-terra-surface hover:bg-terra-surfaceHover active:scale-95 transition flex items-center justify-center text-white relative" title="Загрузки и История">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span id="download-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-terra-accent"></span>
+            </button>
+        </div>
+
+        <!-- 2. Адресная строка (Как плашка "← terrapizza.by ⋮" на фото) -->
+        <div class="w-full max-w-xl bg-terra-surface rounded-full px-3.5 py-2 flex items-center gap-2.5 border border-white/10 shadow-lg">
+            <!-- Кнопка Назад -->
+            <button onclick="goBack()" id="btn-back" class="w-8 h-8 rounded-full hover:bg-white/10 active:scale-90 transition flex items-center justify-center text-white shrink-0 disabled:opacity-30" title="Назад">
+                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Поле ввода URL / Поискового запроса -->
+            <form onsubmit="handleUrlSubmit(event)" class="flex-1 flex items-center min-w-0">
+                <i id="lock-icon" data-lucide="lock" class="w-3.5 h-3.5 text-emerald-400 mr-2 shrink-0 hidden"></i>
+                <input 
+                    type="text" 
+                    id="url-input" 
+                    placeholder="Введите адрес или запрос..." 
+                    autocomplete="off"
+                    class="w-full bg-transparent text-center focus:text-left text-sm font-medium text-white placeholder-terra-muted focus:outline-none truncate"
+                >
+            </form>
+
+            <!-- Кнопка очистить (появляется при вводе) -->
+            <button type="button" id="clear-url-btn" onclick="clearUrlInput()" class="hidden w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center text-terra-muted">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Кнопка три точки (Меню страницы) -->
+            <button onclick="toggleModal('page-options-modal')" class="w-8 h-8 rounded-full hover:bg-white/10 active:scale-90 transition flex items-center justify-center text-white shrink-0" title="Действия">
+                <i data-lucide="more-vertical" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- 3. Самая нижняя навигационная панель браузера (Как иконки Домой, Центр, Вкладки в самом низу фото) -->
+        <div class="w-full max-w-xl flex items-center justify-around pt-1 pb-0.5 text-white">
+            <!-- Домой -->
+            <button onclick="goHome()" class="p-2 rounded-xl hover:bg-white/10 active:scale-90 transition flex flex-col items-center" title="Домой">
+                <i data-lucide="home" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Центральная фирменная кнопка Terra AI / Голосовой ввод -->
+            <button onclick="toggleModal('ai-modal')" class="p-2 rounded-xl hover:bg-white/10 active:scale-90 transition flex flex-col items-center relative" title="Terra AI">
+                <div class="w-6 h-6 rounded-full border-2 border-white flex items-center justify-center">
+                    <div class="w-2.5 h-2.5 rounded-full bg-terra-accent"></div>
+                </div>
+            </button>
+
+            <!-- Менеджер вкладок (Счетчик вкладок) -->
+            <button onclick="toggleModal('tabs-modal')" class="p-2 rounded-xl hover:bg-white/10 active:scale-90 transition flex items-center justify-center relative" title="Вкладки">
+                <div class="w-6 h-6 rounded-md border-2 border-white flex items-center justify-center text-[11px] font-bold" id="tab-count-badge">
+                    1
+                </div>
+            </button>
+        </div>
+    </footer>
+
+    <!-- ==================== МОДАЛЬНЫЕ ОКНА (Вкладки, Закладки, История, ИИ, Настройки) ==================== -->
+
+    <!-- 1. МЕНЕДЖЕР ВКЛАДОК -->
+    <div id="tabs-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 max-h-[85vh] flex flex-col border-t border-white/10 animate-slide-up">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-bold">Открытые вкладки</h3>
+                    <span id="modal-tab-count" class="bg-terra-surface text-xs px-2.5 py-0.5 rounded-full text-terra-muted">1</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleIncognito()" id="incognito-toggle-btn" class="px-3 py-1.5 rounded-full bg-terra-surface text-xs font-medium flex items-center gap-1.5 hover:bg-terra-surfaceHover transition">
+                        <i data-lucide="glasses" class="w-3.5 h-3.5"></i> Инкогнито
+                    </button>
+                    <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Сетка вкладок -->
+            <div id="tabs-grid" class="grid grid-cols-2 gap-3 overflow-y-auto no-scrollbar pb-4 flex-1">
+                <!-- Генерируется через JS -->
+            </div>
+
+            <!-- Кнопка новой вкладки -->
+            <div class="pt-3 border-t border-white/10 flex gap-3">
+                <button onclick="createNewTab()" class="flex-1 py-3.5 rounded-full bg-terra-accent hover:bg-terra-accentHover text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-terra-accent/25 transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Новая вкладка
+                </button>
+                <button onclick="closeAllTabs()" class="px-4 py-3.5 rounded-full bg-terra-surface hover:bg-terra-surfaceHover text-terra-muted hover:text-white text-sm font-medium transition">
+                    Закрыть все
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. ЗАКЛАДКИ -->
+    <div id="bookmarks-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 max-h-[80vh] flex flex-col border-t border-white/10 animate-slide-up">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="star" class="w-5 h-5 text-terra-accent"></i> Избранное
+                </h3>
+                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Добавить текущую страницу в закладки -->
+            <button onclick="addCurrentToBookmarks()" class="w-full mb-4 py-3 px-4 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex items-center justify-between text-sm transition border border-white/5">
+                <span class="flex items-center gap-2.5 font-medium">
+                    <i data-lucide="bookmark-plus" class="w-4 h-4 text-terra-accent"></i> Добавить текущую страницу
+                </span>
+                <span class="text-xs text-terra-muted">+ Сохранить</span>
+            </button>
+
+            <div id="bookmarks-list" class="space-y-2.5 overflow-y-auto no-scrollbar pb-4">
+                <!-- Генерируется через JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. ИСТОРИЯ ПРОСМОТРОВ -->
+    <div id="history-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 max-h-[80vh] flex flex-col border-t border-white/10 animate-slide-up">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="clock" class="w-5 h-5 text-terra-accent"></i> История посещений
+                </h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearHistory()" class="text-xs text-terra-accent hover:underline px-2 py-1">Очистить</button>
+                    <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="history-list" class="space-y-2 overflow-y-auto no-scrollbar pb-4">
+                <!-- Генерируется через JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. TERRA AI АССИСТЕНТ (Встроенный ИИ-поиск и чат) -->
+    <div id="ai-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 h-[82vh] flex flex-col border-t border-white/10 animate-slide-up">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-terra-accent flex items-center justify-center text-white">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold leading-none">Terra AI</h3>
+                        <span class="text-[11px] text-terra-muted">Умный поиск и ассистент</span>
+                    </div>
+                </div>
+                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Сообщения чата -->
+            <div id="ai-chat-messages" class="flex-1 overflow-y-auto no-scrollbar py-4 space-y-3">
+                <div class="bg-terra-surface p-3.5 rounded-2xl rounded-tl-sm text-sm text-white/90 max-w-[85%]">
+                    Привет! Я <b>Terra AI</b>. Спросите меня о чем угодно, попросите найти информацию в интернете или перевести текст.
+                </div>
+            </div>
+
+            <!-- Быстрые подсказки -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar py-2 shrink-0">
+                <button type="button" onclick="sendQuickAiPrompt('Что интересного посмотреть сегодня?')" class="shrink-0 text-xs bg-terra-surface hover:bg-terra-surfaceHover px-3 py-1.5 rounded-full text-terra-muted hover:text-white transition">Что посмотреть?</button>
+                <button type="button" onclick="sendQuickAiPrompt('Какие главные новости технологий сегодня?')" class="shrink-0 text-xs bg-terra-surface hover:bg-terra-surfaceHover px-3 py-1.5 rounded-full text-terra-muted hover:text-white transition">Новости IT</button>
+                <button type="button" onclick="sendQuickAiPrompt('Придумай идею для ужина')" class="shrink-0 text-xs bg-terra-surface hover:bg-terra-surfaceHover px-3 py-1.5 rounded-full text-terra-muted hover:text-white transition">Идея ужина</button>
+            </div>
+
+            <!-- Поле ввода сообщения для Terra AI -->
+            <form onsubmit="handleAiSubmit(event)" class="pt-2 flex items-center gap-2 shrink-0">
+                <input 
+                    type="text" 
+                    id="ai-input" 
+                    placeholder="Задайте вопрос Terra AI..." 
+                    autocomplete="off"
+                    class="flex-1 bg-terra-surface text-white placeholder-terra-muted text-sm px-4 py-3 rounded-full border border-white/10 focus:outline-none focus:border-terra-accent"
+                >
+                <button type="submit" class="w-11 h-11 rounded-full bg-terra-accent hover:bg-terra-accentHover active:scale-95 transition flex items-center justify-center text-white shrink-0 shadow-lg shadow-terra-accent/25">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. ГЛАВНОЕ МЕНЮ БРАУЗЕРА (Настройки, AdBlock, Поисковик, Установка App) -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 border-t border-white/10 animate-slide-up space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="font-script text-3xl font-bold text-white">Terra</span>
+                    <span class="text-xs text-terra-accent bg-terra-accent/15 border border-terra-accent/30 px-2.5 py-0.5 rounded-full font-semibold">App v3.0</span>
+                </div>
+                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Кнопка установки приложения на устройство -->
+            <button onclick="triggerAppInstall()" class="w-full p-3.5 rounded-2xl bg-gradient-to-r from-terra-accent to-[#C9200C] text-white flex items-center justify-between shadow-lg shadow-terra-accent/20 active:scale-[0.99] transition">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center">
+                        <i data-lucide="smartphone" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-left">
+                        <div class="text-sm font-bold">Установить как приложение</div>
+                        <div class="text-[11px] text-white/80">Работает полноэкранно без рамок</div>
+                    </div>
+                </div>
+                <i data-lucide="arrow-down-to-line" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Сетка быстрых переключателей -->
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Блокировщик рекламы -->
+                <button onclick="toggleSetting('adblock')" id="setting-adblock" class="p-3.5 rounded-2xl bg-terra-surface flex items-center justify-between border border-emerald-500/30">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="shield" class="w-5 h-5 text-emerald-400"></i>
+                        <div class="text-left">
+                            <div class="text-xs font-semibold">Terra Shield</div>
+                            <div class="text-[10px] text-emerald-400" id="adblock-status">Включен (142)</div>
+                        </div>
+                    </div>
+                </button>
+
+                <!-- Режим Инкогнито -->
+                <button onclick="toggleIncognito(); closeAllModals();" class="p-3.5 rounded-2xl bg-terra-surface flex items-center justify-between border border-white/5">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="glasses" class="w-5 h-5 text-terra-accent"></i>
+                        <div class="text-left">
+                            <div class="text-xs font-semibold">Инкогнито</div>
+                            <div class="text-[10px] text-terra-muted" id="incognito-menu-status">Выключен</div>
+                        </div>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Выбор поисковой системы -->
+            <div class="bg-terra-surface p-3.5 rounded-2xl space-y-2.5">
+                <div class="text-xs font-semibold text-terra-muted">Поисковая система по умолчанию</div>
+                <div class="grid grid-cols-3 gap-2" id="search-engine-selector">
+                    <button onclick="setSearchEngine('google')" data-engine="google" class="engine-btn py-2 rounded-xl text-xs font-medium bg-terra-accent text-white transition">Google</button>
+                    <button onclick="setSearchEngine('yandex')" data-engine="yandex" class="engine-btn py-2 rounded-xl text-xs font-medium bg-black/40 text-terra-muted hover:text-white transition">Яндекс</button>
+                    <button onclick="setSearchEngine('duckduckgo')" data-engine="duckduckgo" class="engine-btn py-2 rounded-xl text-xs font-medium bg-black/40 text-terra-muted hover:text-white transition">DuckDuckGo</button>
+                </div>
+            </div>
+
+            <!-- Дополнительные действия -->
+            <div class="grid grid-cols-4 gap-2 pt-1">
+                <button onclick="toggleModal('history-modal')" class="py-3 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex flex-col items-center gap-1.5 text-[11px]">
+                    <i data-lucide="clock" class="w-4 h-4 text-white"></i> История
+                </button>
+                <button onclick="toggleModal('downloads-modal')" class="py-3 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex flex-col items-center gap-1.5 text-[11px]">
+                    <i data-lucide="download" class="w-4 h-4 text-white"></i> Файлы
+                </button>
+                <button onclick="copyCurrentUrl(); closeAllModals();" class="py-3 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex flex-col items-center gap-1.5 text-[11px]">
+                    <i data-lucide="copy" class="w-4 h-4 text-white"></i> Ссылка
+                </button>
+                <button onclick="toggleReaderMode()" class="py-3 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex flex-col items-center gap-1.5 text-[11px]">
+                    <i data-lucide="file-text" class="w-4 h-4 text-white"></i> Чтение
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. МЕНЕДЖЕР ЗАГРУЗОК И ОФЛАЙН-СТРАНИЦ (Приложение) -->
+    <div id="downloads-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 max-h-[80vh] flex flex-col border-t border-white/10 animate-slide-up">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="download" class="w-5 h-5 text-terra-accent"></i> Загрузки приложения
+                </h3>
+                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <button onclick="saveCurrentPageOffline()" class="w-full mb-4 py-3 px-4 rounded-2xl bg-terra-surface hover:bg-terra-surfaceHover flex items-center justify-between text-sm transition border border-white/5">
+                <span class="flex items-center gap-2.5 font-medium">
+                    <i data-lucide="file-down" class="w-4 h-4 text-terra-accent"></i> Сохранить текущую страницу офлайн
+                </span>
+                <span class="text-xs text-terra-muted">HTML</span>
+            </button>
+
+            <div id="downloads-list" class="space-y-2.5 overflow-y-auto no-scrollbar pb-4">
+                <!-- Генерируется через JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. ИНСТРУКЦИЯ ПО УСТАНОВКЕ НА ЭКРАН СМАРТФОНА (iOS / Android) -->
+    <div id="install-guide-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end" onclick="if(event.target===this) closeAllModals()">
+        <div class="bg-[#141416] rounded-t-[32px] p-6 border-t border-white/10 animate-slide-up space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold">Установка Terra на телефон</h3>
+                <button onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-terra-surface flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-terra-muted leading-relaxed">
+                Чтобы запускать <b>Terra</b> как полноценное приложение с иконкой на экране «Домой»:
+            </p>
+            <div class="space-y-2.5 text-xs">
+                <div class="p-3 rounded-2xl bg-terra-surface flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-terra-accent text-white font-bold flex items-center justify-center shrink-0">1</span>
+                    <div><b>Откройте в системном браузере:</b> нажмите на три точки <span class="text-white font-bold">•••</span> в правом верхнем углу экрана предпросмотра и выберите <b>«Открыть в браузере»</b> (Chrome / Safari).</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-terra-surface flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-terra-accent text-white font-bold flex items-center justify-center shrink-0">2</span>
+                    <div><b>Добавьте на главный экран:</b> в меню Chrome (<span class="text-white font-bold">⋮</span>) или Safari («Поделиться») нажмите <b>«На экран „Домой“»</b> / <b>«Установить приложение»</b> — иконка <b>Terra</b> появится на рабочем столе.</div>
+                </div>
+            </div>
+            <div class="space-y-2 pt-1">
+                <button onclick="downloadStandaloneApp()" class="w-full py-3.5 rounded-full bg-terra-accent hover:bg-terra-accentHover text-white text-sm font-semibold transition flex items-center justify-center gap-2 shadow-lg shadow-terra-accent/25">
+                    <i data-lucide="download" class="w-4 h-4"></i> Скачать файл Terra.html
+                </button>
+                <button onclick="copyAppSourceCode()" class="w-full py-3 rounded-full bg-terra-surface hover:bg-terra-surfaceHover text-white text-xs font-medium transition flex items-center justify-center gap-2 border border-white/10">
+                    <i data-lucide="copy" class="w-4 h-4 text-terra-accent"></i> Скопировать код приложения
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. ОПЦИИ ТЕКУЩЕЙ СТРАНИЦЫ (Три точки в адресной строке) -->
+    <div id="page-options-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-end" onclick="if(event.target===this) closeAllModals()">
+        <div class="bg-[#141416] rounded-t-[32px] p-5 border-t border-white/10 animate-slide-up space-y-2">
+            <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3"></div>
+            <button onclick="reloadPage(); closeAllModals();" class="w-full p-3.5 rounded-2xl hover:bg-terra-surface flex items-center gap-3 text-sm transition">
+                <i data-lucide="rotate-cw" class="w-4 h-4 text-terra-accent"></i> Обновить страницу
+            </button>
+            <button onclick="addCurrentToBookmarks(); closeAllModals();" class="w-full p-3.5 rounded-2xl hover:bg-terra-surface flex items-center gap-3 text-sm transition">
+                <i data-lucide="star" class="w-4 h-4 text-terra-accent"></i> Добавить в закладки
+            </button>
+            <button onclick="shareCurrentPage()" class="w-full p-3.5 rounded-2xl hover:bg-terra-surface flex items-center gap-3 text-sm transition">
+                <i data-lucide="share-2" class="w-4 h-4 text-terra-accent"></i> Поделиться ссылкой
+            </button>
+            <button onclick="createNewTab()" class="w-full p-3.5 rounded-2xl hover:bg-terra-surface flex items-center gap-3 text-sm transition">
+                <i data-lucide="plus-square" class="w-4 h-4 text-terra-accent"></i> Новая вкладка
+            </button>
+        </div>
+    </div>
+
+    <!-- УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-terra-surface text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl border border-white/10 opacity-0 pointer-events-none transition-opacity duration-300">
+        Уведомление
+    </div>
+
+    <script>
+        // ==================== СОСТОЯНИЕ БРАУЗЕРА TERRA ====================
+        const state = {
+            tabs: [
+                { id: 1, title: 'Новая вкладка', url: '', history: [''], historyIndex: 0 }
+            ],
+            activeTabId: 1,
+            bookmarks: [
+                { title: 'Terra Pizza', url: 'https://terrapizza.by', icon: 'utensils', color: 'bg-terra-accent' },
+                { title: 'Википедия', url: 'https://ru.wikipedia.org', icon: 'book-open', color: 'bg-zinc-700' },
+                { title: 'YouTube', url: 'https://www.youtube.com', icon: 'play', color: 'bg-red-600' },
+                { title: 'GitHub', url: 'https://github.com', icon: 'code', color: 'bg-neutral-800' },
+                { title: 'Погода', url: 'https://www.gismeteo.by', icon: 'cloud-sun', color: 'bg-sky-600' }
+            ],
+            history: [],
+            downloads: [
+                { name: 'Terra_Autumn_Menu_2026.pdf', size: '2.4 MB', time: 'Сегодня', type: 'file-text' },
+                { name: 'Terra_App_Welcome_Pack.zip', size: '14.8 MB', time: 'Вчера', type: 'archive' }
+            ],
+            incognito: false,
+            adblock: true,
+            blockedCount: 142,
+            searchEngine: 'google'
+        };
+
+        const searchEngines = {
+            google: 'https://www.google.com/search?q=',
+            yandex: 'https://yandex.by/search/?text=',
+            duckduckgo: 'https://duckduckgo.com/?q='
+        };
+
+        // ==================== БАЗОВЫЕ УТИЛИТЫ ====================
+        function getActiveTab() {
+            return state.tabs.find(t => t.id === state.activeTabId) || state.tabs[0];
+        }
+
+        function extractDomain(url) {
+            try {
+                if (!url) return '';
+                if (url.startsWith('terra://')) return url;
+                const u = new URL(url.startsWith('http') ? url : 'https://' + url);
+                return u.hostname.replace(/^www\./, '');
+            } catch (e) {
+                return url;
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function triggerLoadingBar() {
+            const bar = document.getElementById('loading-bar');
+            if (!bar) return;
+            bar.classList.remove('loading-active');
+            void bar.offsetWidth;
+            bar.classList.add('loading-active');
+        }
+
+        // ==================== ВСТРОЕННЫЙ ПОИСК TERRA ====================
+        async function performInAppSearch(query) {
+            triggerLoadingBar();
+            const tab = getActiveTab();
+            const searchVirtualUrl = `terra://search?q=${encodeURIComponent(query)}`;
+
+            if (tab.history[tab.historyIndex] !== searchVirtualUrl) {
+                tab.history = tab.history.slice(0, tab.historyIndex + 1);
+                tab.history.push(searchVirtualUrl);
+                tab.historyIndex = tab.history.length - 1;
+            }
+
+            tab.url = searchVirtualUrl;
+            tab.title = query;
+            tab.searchQuery = query;
+
+            if (!state.incognito) {
+                state.history.unshift({
+                    title: `Поиск: ${query}`,
+                    url: searchVirtualUrl,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
+                if (state.history.length > 50) state.history.pop();
+            }
+
+            renderBrowserState();
+            await executeTerraSearch(query);
+        }
+
+        function buildDefaultSearchCards(query) {
+            const q = encodeURIComponent(query);
+            return [
+                {
+                    title: `${query} — Открыть в Google Поиске`,
+                    domain: 'google.com',
+                    desc: 'Перейти к полным результатам поиска Google в новой вкладке.',
+                    uri: `https://www.google.com/search?q=${q}`,
+                    badge: 'Google'
+                },
+                {
+                    title: `${query} — Найти в Яндексе`,
+                    domain: 'yandex.by',
+                    desc: 'Поиск сайтов, картинок, адресов и ответов в Яндексе.',
+                    uri: `https://yandex.by/search/?text=${q}`,
+                    badge: 'Яндекс'
+                },
+                {
+                    title: `${query} — Википедия`,
+                    domain: 'ru.wikipedia.org',
+                    desc: 'Энциклопедическая справка и статьи по теме запроса.',
+                    uri: `https://ru.wikipedia.org/w/index.php?search=${q}`,
+                    badge: 'Статья'
+                },
+                {
+                    title: `${query} — Видео на YouTube`,
+                    domain: 'youtube.com',
+                    desc: 'Смотреть видео, обзоры и ролики по вашему запросу.',
+                    uri: `https://www.youtube.com/results?search_query=${q}`,
+                    badge: 'Видео'
+                }
+            ];
+        }
+
+        async function executeTerraSearch(query) {
+            const aiStatusEl = document.getElementById('search-ai-status');
+            const aiTextEl = document.getElementById('search-ai-text');
+            const linksContainer = document.getElementById('search-links-container');
+
+            document.getElementById('search-query-display').textContent = query;
+            document.getElementById('search-engine-badge').textContent = state.searchEngine.toUpperCase();
+
+            // Мгновенно показываем рабочие карточки поиска
+            const defaultCards = buildDefaultSearchCards(query);
+            linksContainer.innerHTML = defaultCards.map(card => `
+                <a href="${card.uri}" target="_blank" rel="noopener noreferrer" class="block bg-terra-surface hover:bg-terra-surfaceHover p-4 rounded-2xl border border-white/10 transition space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-terra-muted truncate">${card.domain}</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white">${card.badge} ↗</span>
+                    </div>
+                    <div class="text-sm font-semibold text-white">${card.title}</div>
+                    <div class="text-xs text-terra-muted">${card.desc}</div>
+                </a>
+            `).join('');
+
+            aiStatusEl.textContent = 'Ищем ответ...';
+            aiTextEl.textContent = `Анализируем информацию по запросу «${query}»...`;
+
+            try {
+                const responseText = await callGeminiWithRetry(
+                    `Найди информацию по запросу: "${query}". Дай краткий и полезный ответ на русском языке (2-4 предложения).`,
+                    "Ты поисковая система Terra Search. Отвечай кратко, точно и по делу.",
+                    true
+                );
+
+                if (responseText.text) {
+                    aiStatusEl.textContent = 'Готово';
+                    aiTextEl.innerHTML = responseText.text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+                } else {
+                    aiStatusEl.textContent = 'Ссылки готовы';
+                    aiTextEl.textContent = `Нажмите на любую карточку ниже, чтобы открыть результаты поиска по запросу «${query}».`;
+                }
+
+                if (responseText.sources && responseText.sources.length > 0) {
+                    const aiLinksHtml = responseText.sources.map(src => `
+                        <a href="${src.uri}" target="_blank" rel="noopener noreferrer" class="block bg-[#1F1A19] hover:bg-terra-surfaceHover p-4 rounded-2xl border border-terra-accent/30 transition space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-terra-accent truncate">${extractDomain(src.uri)}</span>
+                                <span class="text-[10px] text-terra-muted">Источник ↗</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white line-clamp-2">${src.title}</div>
+                        </a>
+                    `).join('');
+                    linksContainer.innerHTML = aiLinksHtml + linksContainer.innerHTML;
+                }
+            } catch (e) {
+                aiStatusEl.textContent = 'Быстрый переход';
+                aiTextEl.textContent = `Выберите поисковую систему или ресурс ниже, чтобы открыть «${query}» на весь экран.`;
+            }
+        }
+
+        // ==================== НАВИГАЦИЯ И ВВОД URL ====================
+        function handleUrlSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('url-input');
+            const query = input.value.trim();
+            if (!query) return;
+
+            input.blur();
+
+            const isUrl = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/.*)?$/i.test(query) && !query.includes(' ');
+            if (isUrl) {
+                const targetUrl = query.startsWith('http') ? query : 'https://' + query;
+                navigateTo(targetUrl, query);
+            } else {
+                performInAppSearch(query);
+            }
+        }
+
+        function navigateTo(url, customTitle = null) {
+            if (url.startsWith('terra://search?q=')) {
+                const q = decodeURIComponent(url.replace('terra://search?q=', ''));
+                performInAppSearch(q);
+                return;
+            }
+            triggerLoadingBar();
+            const tab = getActiveTab();
+            
+            if (tab.history[tab.historyIndex] !== url) {
+                tab.history = tab.history.slice(0, tab.historyIndex + 1);
+                tab.history.push(url);
+                tab.historyIndex = tab.history.length - 1;
+            }
+
+            tab.url = url;
+            tab.title = customTitle || extractDomain(url);
+
+            if (!state.incognito) {
+                state.history.unshift({
+                    title: tab.title,
+                    url: url,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
+                if (state.history.length > 50) state.history.pop();
+            }
+
+            if (state.adblock) {
+                state.blockedCount += Math.floor(Math.random() * 4) + 1;
+                const statusEl = document.getElementById('adblock-status');
+                if (statusEl) statusEl.textContent = `Включен (${state.blockedCount})`;
+            }
+
+            renderBrowserState();
+        }
+
+        function goHome() {
+            const tab = getActiveTab();
+            tab.url = '';
+            tab.title = 'Новая вкладка';
+            tab.history.push('');
+            tab.historyIndex = tab.history.length - 1;
+            renderBrowserState();
+        }
+
+        function goBack() {
+            const tab = getActiveTab();
+            if (tab.historyIndex > 0) {
+                tab.historyIndex--;
+                tab.url = tab.history[tab.historyIndex];
+                tab.title = tab.url ? extractDomain(tab.url) : 'Новая вкладка';
+                renderBrowserState();
+            } else if (tab.url) {
+                goHome();
+            }
+        }
+
+        function reloadOrForward() {
+            const tab = getActiveTab();
+            if (tab.url) {
+                triggerLoadingBar();
+                const frame = document.getElementById('browser-frame');
+                frame.src = tab.url;
+                showToast('Страница обновлена');
+            } else {
+                showToast('Вы на главной странице');
+            }
+        }
+
+        function reloadPage() {
+            reloadOrForward();
+        }
+
+        function focusUrlInput() {
+            const input = document.getElementById('url-input');
+            input.focus();
+            input.select();
+        }
+
+        function clearUrlInput() {
+            const input = document.getElementById('url-input');
+            input.value = '';
+            input.focus();
+            document.getElementById('clear-url-btn').classList.add('hidden');
+        }
+
+        // Отслеживание ввода текста для кнопки очистки
+        document.getElementById('url-input').addEventListener('input', (e) => {
+            const clearBtn = document.getElementById('clear-url-btn');
+            if (e.target.value.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+        });
+
+        // ==================== ОТРИСОВКА СОСТОЯНИЯ ====================
+        function renderBrowserState() {
+            const tab = getActiveTab();
+            const homeView = document.getElementById('home-view');
+            const webView = document.getElementById('web-view');
+            const urlInput = document.getElementById('url-input');
+            const lockIcon = document.getElementById('lock-icon');
+            const frame = document.getElementById('browser-frame');
+            const fallback = document.getElementById('reader-fallback');
+            const searchResultsView = document.getElementById('search-results-view');
+            const btnBack = document.getElementById('btn-back');
+
+            // Обновляем счетчик вкладок
+            document.getElementById('tab-count-badge').textContent = state.tabs.length;
+            document.getElementById('modal-tab-count').textContent = state.tabs.length;
+
+            // Кнопка назад
+            btnBack.disabled = (tab.historyIndex <= 0 && !tab.url);
+
+            if (!tab.url) {
+                // Показываем стартовый экран Terra
+                homeView.classList.remove('hidden');
+                webView.classList.add('hidden');
+                searchResultsView.classList.add('hidden');
+                urlInput.value = '';
+                lockIcon.classList.add('hidden');
+                frame.src = 'about:blank';
+            } else if (tab.url.startsWith('terra://search')) {
+                // Показываем встроенные результаты поиска Terra
+                homeView.classList.add('hidden');
+                webView.classList.remove('hidden');
+                searchResultsView.classList.remove('hidden');
+                fallback.classList.add('hidden');
+                urlInput.value = tab.searchQuery || tab.title;
+                lockIcon.classList.remove('hidden');
+            } else {
+                // Показываем веб-страницу
+                homeView.classList.add('hidden');
+                webView.classList.remove('hidden');
+                searchResultsView.classList.add('hidden');
+                urlInput.value = extractDomain(tab.url);
+                lockIcon.classList.remove('hidden');
+
+                const domain = extractDomain(tab.url);
+                document.getElementById('fallback-direct-link').href = tab.url;
+                document.getElementById('fallback-title').textContent = domain;
+                document.getElementById('fallback-url-display').textContent = tab.url;
+
+                // Сайты, которые строго запрещают iframe (X-Frame-Options)
+                const blockedDomains = [
+                    'google.com', 'youtube.com', 'github.com', 'yandex.by', 'yandex.ru',
+                    'terrapizza.by', 'wikipedia.org', 'habr.com', 'vk.com', 't.me', 'instagram.com'
+                ];
+                const isKnownBlocked = blockedDomains.some(d => domain.includes(d));
+
+                if (isKnownBlocked) {
+                    frame.src = 'about:blank';
+                    fallback.classList.remove('hidden');
+                } else {
+                    fallback.classList.add('hidden');
+                    frame.src = tab.url;
+                }
+            }
+
+            renderQuickPills();
+            renderBookmarks();
+            renderHistory();
+            renderTabs();
+            lucide.createIcons();
+        }
+
+        // ==================== БЫСТРЫЕ ПИЛЮЛИ И ЗАКЛАДКИ ====================
+        function renderQuickPills() {
+            const container = document.getElementById('quick-pills');
+            container.innerHTML = state.bookmarks.map(b => `
+                <button onclick="navigateTo('${b.url}', '${b.title}')" class="shrink-0 bg-terra-surface hover:bg-terra-surfaceHover active:scale-95 transition pl-2 pr-4 py-2 rounded-full flex items-center gap-2.5 border border-white/5">
+                    <div class="w-8 h-8 rounded-full ${b.color || 'bg-terra-accent'} flex items-center justify-center text-white">
+                        <i data-lucide="${b.icon || 'globe'}" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-medium text-white">${b.title}</span>
+                </button>
+            `).join('');
+        }
+
+        function renderBookmarks() {
+            const list = document.getElementById('bookmarks-list');
+            list.innerHTML = state.bookmarks.map((b, idx) => `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-terra-surface/80 hover:bg-terra-surface transition">
+                    <div onclick="navigateTo('${b.url}', '${b.title}'); closeAllModals();" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                        <div class="w-10 h-10 rounded-xl ${b.color || 'bg-terra-accent'} flex items-center justify-center text-white shrink-0">
+                            <i data-lucide="${b.icon || 'globe'}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="truncate">
+                            <div class="text-sm font-semibold text-white truncate">${b.title}</div>
+                            <div class="text-xs text-terra-muted truncate">${b.url}</div>
+                        </div>
+                    </div>
+                    <button onclick="removeBookmark(${idx})" class="p-2 text-terra-muted hover:text-terra-accent transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addCurrentToBookmarks() {
+            const tab = getActiveTab();
+            if (!tab.url) {
+                showToast('Откройте сайт, чтобы добавить в закладки');
+                return;
+            }
+            if (state.bookmarks.some(b => b.url === tab.url)) {
+                showToast('Уже в избранном');
+                return;
+            }
+            state.bookmarks.unshift({
+                title: tab.title,
+                url: tab.url,
+                icon: 'star',
+                color: 'bg-terra-accent'
+            });
+            renderQuickPills();
+            renderBookmarks();
+            lucide.createIcons();
+            showToast('Добавлено в избранное');
+        }
+
+        function toggleBookmarkCurrent() {
+            const tab = getActiveTab();
+            if (tab.url) {
+                addCurrentToBookmarks();
+            } else {
+                toggleModal('ai-modal');
+            }
+        }
+
+        function removeBookmark(index) {
+            state.bookmarks.splice(index, 1);
+            renderQuickPills();
+            renderBookmarks();
+            lucide.createIcons();
+            showToast('Закладка удалена');
+        }
+
+        // ==================== МЕНЕДЖЕР ВКЛАДОК ====================
+        function renderTabs() {
+            const grid = document.getElementById('tabs-grid');
+            grid.innerHTML = state.tabs.map(t => {
+                const isActive = t.id === state.activeTabId;
+                return `
+                    <div onclick="switchTab(${t.id})" class="relative rounded-2xl p-3.5 h-32 flex flex-col justify-between cursor-pointer transition border ${isActive ? 'bg-terra-surface border-terra-accent shadow-lg shadow-terra-accent/10' : 'bg-[#1C1C1E]/60 border-white/5 hover:bg-terra-surface'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold truncate text-white">${t.title}</span>
+                            <button onclick="event.stopPropagation(); closeTab(${t.id})" class="w-6 h-6 rounded-full bg-black/40 hover:bg-terra-accent flex items-center justify-center text-white shrink-0 transition">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="flex flex-col items-center justify-center my-auto opacity-70">
+                            <span class="font-script text-2xl text-white">${t.url ? extractDomain(t.url)[0].toUpperCase() : 'Terra'}</span>
+                        </div>
+                        <div class="text-[10px] text-terra-muted truncate">
+                            ${t.url || 'Стартовая страница'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function createNewTab() {
+            const newId = Date.now();
+            state.tabs.push({
+                id: newId,
+                title: 'Новая вкладка',
+                url: '',
+                history: [''],
+                historyIndex: 0
+            });
+            state.activeTabId = newId;
+            closeAllModals();
+            renderBrowserState();
+        }
+
+        function switchTab(id) {
+            state.activeTabId = id;
+            closeAllModals();
+            renderBrowserState();
+        }
+
+        function closeTab(id) {
+            if (state.tabs.length === 1) {
+                goHome();
+                closeAllModals();
+                return;
+            }
+            const idx = state.tabs.findIndex(t => t.id === id);
+            state.tabs = state.tabs.filter(t => t.id !== id);
+            if (state.activeTabId === id) {
+                state.activeTabId = state.tabs[Math.max(0, idx - 1)].id;
+            }
+            renderBrowserState();
+        }
+
+        function closeAllTabs() {
+            state.tabs = [{ id: Date.now(), title: 'Новая вкладка', url: '', history: [''], historyIndex: 0 }];
+            state.activeTabId = state.tabs[0].id;
+            closeAllModals();
+            renderBrowserState();
+            showToast('Все вкладки закрыты');
+        }
+
+        // ==================== ИСТОРИЯ ====================
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = `<div class="text-center py-8 text-xs text-terra-muted">История посещений пуста</div>`;
+                return;
+            }
+            list.innerHTML = state.history.map(item => `
+                <div onclick="navigateTo('${item.url}', '${item.title}'); closeAllModals();" class="flex items-center justify-between p-3 rounded-2xl bg-terra-surface/60 hover:bg-terra-surface cursor-pointer transition">
+                    <div class="min-w-0 pr-3">
+                        <div class="text-sm font-medium text-white truncate">${item.title}</div>
+                        <div class="text-xs text-terra-muted truncate">${item.url}</div>
+                    </div>
+                    <span class="text-[11px] text-terra-muted shrink-0">${item.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            state.history = [];
+            renderHistory();
+            showToast('История очищена');
+        }
+
+        // ==================== TERRA AI АССИСТЕНТ (С ИСПОЛЬЗОВАНИЕМ GEMINI API) ====================
+        async function callGeminiWithRetry(userQuery, systemPrompt, useSearch = false) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
             };
-            stream.getTracks().forEach(track => track.stop());
-          };
 
-          mediaRecorder.start();
-          isRecording = true;
-          messageInput.style.display = 'none';
-          recordingIndicator.style.display = 'flex';
-          voiceRecBtn.style.color = '#ef4444';
+            if (useSearch) {
+                payload.tools = [{ "google_search": {} }];
+            }
 
-          recSeconds = 0;
-          recordingTimer.innerText = '00:00';
-          recTimerInterval = setInterval(() => {
-            recSeconds++;
-            const mins = String(Math.floor(recSeconds / 60)).padStart(2, '0');
-            const secs = String(recSeconds % 60).padStart(2, '0');
-            recordingTimer.innerText = `${mins}:${secs}`;
-          }, 1000);
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
 
-        } catch (err) {
-          showToast('Разрешите доступ к микрофону для записи');
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const candidate = data?.candidates?.[0];
+                    const text = candidate?.content?.parts?.[0]?.text || "";
+                    
+                    let sources = [];
+                    const attributions = candidate?.groundingMetadata?.groundingAttributions;
+                    if (attributions) {
+                        sources = attributions
+                            .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+                            .filter(s => s.uri && s.title);
+                    }
+
+                    return { text, sources };
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
         }
-      } else {
-        stopVoiceRecording();
-      }
-    });
 
-    function stopVoiceRecording() {
-      if (mediaRecorder && isRecording) {
-        mediaRecorder.stop();
-        isRecording = false;
-        clearInterval(recTimerInterval);
-        messageInput.style.display = 'block';
-        recordingIndicator.style.display = 'none';
-        voiceRecBtn.style.color = 'white';
-      }
-    }
+        async function handleAiSubmit(e) {
+            if (e) e.preventDefault();
+            const input = document.getElementById('ai-input');
+            if (!input) return;
+            const prompt = input.value.trim();
+            if (!prompt) return;
 
-    async function sendVoiceNote(base64Audio) {
-      const newMsg = {
-        id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 6),
-        user: currentUser,
-        avatar: selectedAvatar,
-        text: '🎤 Голосовое сообщение',
-        voiceNote: base64Audio,
-        targetUser: selectedTargetUser,
-        room: currentRoom,
-        reactions: {},
-        timestamp: Date.now()
-      };
+            input.value = '';
+            appendAiMessage(prompt, 'user');
+            const loadingId = appendAiMessage('Terra AI печатает...', 'ai', true);
 
-      messagesHistory.push(newMsg);
-      saveMessagesHistory();
+            try {
+                const res = await callGeminiWithRetry(
+                    prompt,
+                    "Ты — встроенный умный ассистент мобильного браузера Terra. Отвечай кратко, дружелюбно, структурированно и на русском языке.",
+                    true
+                );
+                const reply = res.text || "Не удалось сформулировать ответ. Попробуйте перефразировать запрос.";
+                updateAiMessage(loadingId, reply);
+            } catch (err) {
+                updateAiMessage(loadingId, "Связь с сервером ИИ временно недоступна. Вы можете выполнить поиск по запросу в адресной строке браузера Terra.");
+            }
+        }
 
-      appendMessageUI(newMsg, true);
-      broadcastData({ type: 'message', message: newMsg });
-    }
+        function sendQuickAiPrompt(text) {
+            const input = document.getElementById('ai-input');
+            if (input) {
+                input.value = text;
+                handleAiSubmit();
+            }
+        }
 
-    sendBtn.addEventListener('click', sendMessage);
-    messageInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-      }
-    });
+        function askAiAboutUrl() {
+            const tab = getActiveTab();
+            toggleModal('ai-modal');
+            sendQuickAiPrompt(`Расскажи кратко, что это за сайт: ${tab.url}`);
+        }
 
-    messageInput.addEventListener('input', () => {
-      broadcastData({ type: 'typing', user: currentUser });
-    });
+        function openSmartSummary() {
+            toggleModal('ai-modal');
+            sendQuickAiPrompt('Сделай короткую вдохновляющую сводку дня и интересный факт о технологиях.');
+        }
 
-    async function sendMessage() {
-      if (isRecording) {
-        stopVoiceRecording();
-        return;
-      }
+        function appendAiMessage(text, sender, isLoading = false) {
+            const container = document.getElementById('ai-chat-messages');
+            const id = 'msg-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            
+            if (sender === 'user') {
+                div.className = 'bg-terra-accent text-white p-3.5 rounded-2xl rounded-tr-sm text-sm max-w-[85%] ml-auto';
+            } else {
+                div.className = `bg-terra-surface text-white/90 p-3.5 rounded-2xl rounded-tl-sm text-sm max-w-[85%] ${isLoading ? 'animate-pulse text-terra-muted' : ''}`;
+            }
+            
+            div.innerHTML = text.replace(/\n/g, '<br>');
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
 
-      const text = messageInput.value.trim();
-      const file = fileInput.files[0];
+        function updateAiMessage(id, newText) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('animate-pulse', 'text-terra-muted');
+                el.innerHTML = newText.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+                const container = document.getElementById('ai-chat-messages');
+                container.scrollTop = container.scrollHeight;
+            }
+        }
 
-      if (!text && !file) return;
+        // ==================== НАСТРОЙКИ И УПРАВЛЕНИЕ МОДАЛКАМИ ====================
+        function toggleModal(modalId) {
+            const modal = document.getElementById(modalId);
+            const isHidden = modal.classList.contains('hidden');
+            closeAllModals();
+            if (isHidden) {
+                modal.classList.remove('hidden');
+                lucide.createIcons();
+            }
+        }
 
-      let fileData = null;
-      if (file) {
-        fileData = {
-          name: file.name,
-          type: file.type,
-          data: await readFileAsBase64(file)
-        };
-      }
+        function closeAllModals() {
+            const modals = ['tabs-modal', 'bookmarks-modal', 'history-modal', 'ai-modal', 'menu-modal', 'page-options-modal', 'downloads-modal', 'install-guide-modal'];
+            modals.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+        }
 
-      const newMsg = {
-        id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 6),
-        user: currentUser,
-        avatar: selectedAvatar,
-        text: text,
-        file: fileData,
-        targetUser: selectedTargetUser,
-        room: currentRoom,
-        reactions: {},
-        timestamp: Date.now()
-      };
+        // ==================== ЛОГИКА PWA-ПРИЛОЖЕНИЯ (МАНИФЕСТ, УСТАНОВКА, ЗАГРУЗКИ) ====================
+        let deferredInstallPrompt = null;
 
-      messagesHistory.push(newMsg);
-      saveMessagesHistory();
+        // Генерация динамического Web App Manifest и SVG-иконки для установки как приложение
+        function initPwaApp() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="120" fill="#F02D16"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="cursive, sans-serif" font-weight="bold" font-size="190">Terra</text></svg>`;
+            const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
 
-      appendMessageUI(newMsg, true);
-      broadcastData({ type: 'message', message: newMsg });
+            const manifest = {
+                name: 'Terra Browser',
+                short_name: 'Terra',
+                description: 'Быстрый и стильный мобильный браузер Terra с ИИ-ассистентом',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#050505',
+                theme_color: '#050505',
+                orientation: 'portrait',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
 
-      messageInput.value = '';
-      fileInput.value = '';
-      emojiPicker.style.display = 'none';
-    }
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = URL.createObjectURL(manifestBlob);
+            document.head.appendChild(manifestLink);
 
-    function broadcastData(payload) {
-      broadcastChan.postMessage(payload);
-      Object.values(peerConnections).forEach(conn => {
-        if (conn.open) conn.send(payload);
-      });
-    }
+            // Перехват системного события установки PWA
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                setTimeout(() => {
+                    document.getElementById('install-banner').classList.remove('hidden');
+                }, 2500);
+            });
+        }
 
-    function saveMessagesHistory() {
-      try {
-        localStorage.setItem(`chat_msgs_${familyCode}`, JSON.stringify(messagesHistory.slice(-200)));
-      } catch(e){}
-    }
+        async function triggerAppInstall() {
+            dismissInstallBanner();
+            if (deferredInstallPrompt) {
+                closeAllModals();
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    showToast('Приложение Terra установлено!');
+                }
+                deferredInstallPrompt = null;
+            } else {
+                toggleModal('install-guide-modal');
+            }
+        }
 
-    function shouldShowMsg(msg) {
-      if (selectedTargetUser) {
-        return (msg.user === currentUser && msg.targetUser === selectedTargetUser) ||
-               (msg.user === selectedTargetUser && msg.targetUser === currentUser);
-      } else {
-        return msg.room === currentRoom && !msg.targetUser;
-      }
-    }
+        function downloadStandaloneApp() {
+            try {
+                const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                const dataUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(htmlContent);
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = 'Terra_Browser_App.html';
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                
+                state.downloads.unshift({
+                    name: 'Terra_Browser_App.html',
+                    size: Math.round(htmlContent.length / 1024) + ' KB',
+                    time: 'Только что',
+                    type: 'smartphone'
+                });
+                const dot = document.getElementById('download-dot');
+                if (dot) dot.classList.remove('hidden');
+                renderDownloads();
+                showToast('Запрос на скачивание отправлен! Если не началось — нажмите ••• вверху экрана.');
+            } catch (e) {
+                showToast('Нажмите ••• в правом верхнем углу экрана -> Открыть в браузере');
+            }
+        }
 
-    function renderMessages() {
-      messagesDiv.innerHTML = '';
-      const filtered = messagesHistory.filter(m => shouldShowMsg(m));
+        function copyAppSourceCode() {
+            try {
+                const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                const textarea = document.createElement('textarea');
+                textarea.value = htmlContent;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('Код Terra.html скопирован в буфер обмена!');
+            } catch (e) {
+                showToast('Не удалось скопировать код');
+            }
+        }
 
-      if (filtered.length === 0) {
-        const emptyDiv = document.createElement('div');
-        emptyDiv.className = 'empty-chat-placeholder';
-        const isPrivate = !!selectedTargetUser;
-        emptyDiv.innerHTML = `
-          <div class="empty-chat-icon">${isPrivate ? '💬' : '🏡'}</div>
-          <div class="empty-chat-title">${isPrivate ? 'Личный диалог' : 'Семейный чат'}</div>
-          <div class="empty-chat-desc">${isPrivate ? 'Напишите сообщение, чтобы начать диалог с ' + escapeHtml(selectedTargetUser) : 'В этом чате пока нет сообщений. Напишите первое!'}</div>
-        `;
-        messagesDiv.appendChild(emptyDiv);
-        return;
-      }
+        function dismissInstallBanner() {
+            document.getElementById('install-banner').classList.add('hidden');
+        }
 
-      filtered.forEach(msg => appendMessageUI(msg, false));
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
+        // Менеджер загрузок внутри приложения
+        function renderDownloads() {
+            const list = document.getElementById('downloads-list');
+            if (!list) return;
+            list.innerHTML = state.downloads.map((d, idx) => `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-terra-surface/80 border border-white/5">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-terra-accent/20 text-terra-accent flex items-center justify-center shrink-0">
+                            <i data-lucide="${d.type}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="truncate">
+                            <div class="text-sm font-semibold text-white truncate">${d.name}</div>
+                            <div class="text-xs text-terra-muted">${d.size} • ${d.time}</div>
+                        </div>
+                    </div>
+                    <button onclick="removeDownload(${idx})" class="p-2 text-terra-muted hover:text-terra-accent transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
 
-    function updateReactionsUI(msgEl, reactions, msgId) {
-      const reactionsBar = msgEl.querySelector('.reactions-bar');
-      if (!reactionsBar) return;
-      reactionsBar.innerHTML = '';
-      if (!reactions) return;
+        function saveCurrentPageOffline() {
+            const tab = getActiveTab();
+            const fileName = (tab.title || 'Terra_Home').replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_') + '.html';
+            state.downloads.unshift({
+                name: fileName,
+                size: '420 KB',
+                time: 'Только что',
+                type: 'file-code'
+            });
+            document.getElementById('download-dot').classList.remove('hidden');
+            renderDownloads();
+            showToast('Страница сохранена в загрузки');
+        }
 
-      const counts = {};
-      Object.entries(reactions).forEach(([user, emoji]) => {
-        if (!counts[emoji]) counts[emoji] = { count: 0, users: [] };
-        counts[emoji].count++;
-        counts[emoji].users.push(user);
-      });
+        function removeDownload(idx) {
+            state.downloads.splice(idx, 1);
+            renderDownloads();
+            showToast('Файл удален');
+        }
 
-      Object.entries(counts).forEach(([emoji, data]) => {
-        const badge = document.createElement('div');
-        const hasMyReaction = reactions[currentUser] === emoji;
-        badge.className = `reaction-badge ${hasMyReaction ? 'active' : ''}`;
-        badge.innerHTML = `<span>${emoji}</span> <span>${data.count}</span>`;
-        badge.title = data.users.join(', ');
-        badge.addEventListener('click', () => {
-          toggleReaction(msgId, emoji);
+        function toggleIncognito() {
+            state.incognito = !state.incognito;
+            const badge = document.getElementById('incognito-badge');
+            const menuStatus = document.getElementById('incognito-menu-status');
+            
+            if (state.incognito) {
+                badge.classList.remove('hidden');
+                menuStatus.textContent = 'Активен';
+                menuStatus.classList.add('text-terra-accent');
+                showToast('Режим Инкогнито включен');
+            } else {
+                badge.classList.add('hidden');
+                menuStatus.textContent = 'Выключен';
+                menuStatus.classList.remove('text-terra-accent');
+                showToast('Обычный режим');
+            }
+        }
+
+        function toggleSetting(key) {
+            if (key === 'adblock') {
+                state.adblock = !state.adblock;
+                const status = document.getElementById('adblock-status');
+                status.textContent = state.adblock ? `Включен (${state.blockedCount})` : 'Выключен';
+                status.className = state.adblock ? 'text-[10px] text-emerald-400' : 'text-[10px] text-terra-muted';
+                showToast(state.adblock ? 'Защита от рекламы включена' : 'Защита отключена');
+            }
+        }
+
+        function setSearchEngine(engine) {
+            state.searchEngine = engine;
+            document.querySelectorAll('.engine-btn').forEach(btn => {
+                if (btn.dataset.engine === engine) {
+                    btn.className = 'engine-btn py-2 rounded-xl text-xs font-medium bg-terra-accent text-white transition';
+                } else {
+                    btn.className = 'engine-btn py-2 rounded-xl text-xs font-medium bg-black/40 text-terra-muted hover:text-white transition';
+                }
+            });
+            showToast(`Поисковик: ${engine.toUpperCase()}`);
+        }
+
+        function copyCurrentUrl() {
+            const tab = getActiveTab();
+            const textToCopy = tab.url || window.location.href;
+            const tempInput = document.createElement('input');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Ссылка скопирована');
+        }
+
+        function shareCurrentPage() {
+            copyCurrentUrl();
+            closeAllModals();
+        }
+
+        function toggleReaderMode() {
+            closeAllModals();
+            const fallback = document.getElementById('reader-fallback');
+            const tab = getActiveTab();
+            if (!tab.url) {
+                showToast('Откройте страницу для режима чтения');
+                return;
+            }
+            fallback.classList.toggle('hidden');
+            showToast('Режим просмотра переключен');
+        }
+
+        function openExternalFallback() {
+            const tab = getActiveTab();
+            if (tab.url) window.open(tab.url, '_blank');
+        }
+
+        // Запуск инициализации при загрузке
+        function hideSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            if (splash) {
+                splash.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => {
+                    if (splash.parentNode) splash.remove();
+                }, 450);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                initPwaApp();
+                renderBrowserState();
+                renderDownloads();
+            } catch (err) {
+                console.error(err);
+            }
+            setTimeout(hideSplashScreen, 900);
         });
-        reactionsBar.appendChild(badge);
-      });
-    }
 
-    function toggleReaction(msgId, emoji) {
-      const msg = messagesHistory.find(m => m.id === msgId);
-      if (!msg) return;
-      if (!msg.reactions) msg.reactions = {};
-      
-      if (msg.reactions[currentUser] === emoji) {
-        delete msg.reactions[currentUser];
-      } else {
-        msg.reactions[currentUser] = emoji;
-      }
-      
-      saveMessagesHistory();
-      const msgEl = document.getElementById(`msg-${msgId}`);
-      if (msgEl) updateReactionsUI(msgEl, msg.reactions, msgId);
-
-      broadcastData({
-        type: 'reaction',
-        messageId: msgId,
-        user: currentUser,
-        emoji: msg.reactions[currentUser] || null
-      });
-    }
-
-    function showReactionPopover(msgEl, msgId) {
-      const existing = msgEl.querySelector('.reaction-popover');
-      if (existing) {
-        existing.remove();
-        return;
-      }
-
-      const popover = document.createElement('div');
-      popover.className = 'reaction-popover popover-top';
-      const emojis = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
-      emojis.forEach(e => {
-        const span = document.createElement('span');
-        span.innerText = e;
-        span.addEventListener('click', () => {
-          toggleReaction(msgId, e);
-          popover.remove();
-        });
-        popover.appendChild(span);
-      });
-
-      msgEl.appendChild(popover);
-      setTimeout(() => {
-        const closePopover = (evt) => {
-          if (!popover.contains(evt.target)) {
-            popover.remove();
-            document.removeEventListener('click', closePopover);
-          }
-        };
-        document.addEventListener('click', closePopover);
-      }, 0);
-    }
-
-    function deleteMessage(msgId) {
-      messagesHistory = messagesHistory.filter(m => m.id !== msgId);
-      saveMessagesHistory();
-      renderMessages();
-      broadcastData({ type: 'delete-message', messageId: msgId });
-    }
-
-    function appendMessageUI(msg, animate = false) {
-      if (!shouldShowMsg(msg)) return;
-
-      const placeholder = messagesDiv.querySelector('.empty-chat-placeholder');
-      if (placeholder) placeholder.remove();
-
-      const isOwn = msg.user === currentUser;
-      const msgEl = document.createElement('div');
-      msgEl.className = `message ${isOwn ? 'own' : 'other'} ${animate ? 'animate-in' : ''}`;
-      msgEl.id = `msg-${msg.id}`;
-
-      const time = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-      let mediaHTML = '';
-      if (msg.voiceNote) {
-        mediaHTML = `
-          <div class="voice-note-player">
-            <audio controls src="${msg.voiceNote}"></audio>
-          </div>
-        `;
-      } else if (msg.file) {
-        if (msg.file.type && msg.file.type.startsWith('image/')) {
-          mediaHTML = `<div class="message-file"><img src="${msg.file.data}" alt="attachment"></div>`;
-        } else {
-          mediaHTML = `<div class="message-file"><a class="file-download-btn" href="${msg.file.data}" download="${escapeHtml(msg.file.name)}">💾 ${escapeHtml(msg.file.name)}</a></div>`;
-        }
-      }
-
-      const actionsHTML = `
-        <div class="message-actions">
-          <button class="action-btn react-btn" title="Реакция">❤️</button>
-          ${isOwn ? `<button class="action-btn delete-btn" title="Удалить">🗑️</button>` : ''}
-        </div>
-      `;
-
-      msgEl.innerHTML = `
-        <div class="message-header-row">
-          <div class="message-user">${escapeHtml(msg.user)}</div>
-          ${actionsHTML}
-        </div>
-        <div>${escapeHtml(msg.text)}</div>
-        ${mediaHTML}
-        <div class="reactions-bar"></div>
-        <div class="message-time">${time}</div>
-      `;
-
-      const reactBtn = msgEl.querySelector('.react-btn');
-      reactBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        showReactionPopover(msgEl, msg.id);
-      });
-
-      const deleteBtn = msgEl.querySelector('.delete-btn');
-      if (deleteBtn) {
-        deleteBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteMessage(msg.id);
-        });
-      }
-
-      updateReactionsUI(msgEl, msg.reactions, msg.id);
-
-      messagesDiv.appendChild(msgEl);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    // Call Functions
-    async function startCall(targetUser, withVideo = false) {
-      if (!targetUser) {
-        showToast('Выберите пользователя для звонка');
-        return;
-      }
-      const targetData = onlineUsers[targetUser];
-      if (!targetData || !targetData.peerId) {
-        showToast('Пользователь недоступен');
-        return;
-      }
-
-      try {
-        localMediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: withVideo
-        });
-        localVideo.srcObject = localMediaStream;
-        localVideo.style.display = withVideo ? 'block' : 'none';
-        remoteVideo.style.display = withVideo ? 'block' : 'none';
-        audioAvatar.style.display = withVideo ? 'none' : 'flex';
-        callAvatarIcon.innerText = targetData.avatar || '👤';
-
-        callOverlay.style.display = 'flex';
-        callStatus.innerText = 'Вызов...';
-        callUserName.innerText = targetUser;
-        acceptCallBtn.style.display = 'none';
-
-        if (myPeer) {
-          activeCall = myPeer.call(targetData.peerId, localMediaStream, {
-            metadata: { caller: currentUser, video: withVideo }
-          });
-          setupCallHandlers(activeCall);
-        }
-      } catch (e) {
-        showToast('Ошибка доступа к камере/микрофону');
-      }
-    }
-
-    function handleIncomingMediaCall(call) {
-      activeCall = call;
-      const callerName = (call.metadata && call.metadata.caller) ? call.metadata.caller : 'Родственник';
-      const isVideo = call.metadata && call.metadata.video;
-
-      startRingtone();
-      callOverlay.style.display = 'flex';
-      callStatus.innerText = 'Входящий звонок...';
-      callUserName.innerText = callerName;
-      acceptCallBtn.style.display = 'flex';
-      
-      remoteVideo.style.display = isVideo ? 'block' : 'none';
-      localVideo.style.display = isVideo ? 'block' : 'none';
-      audioAvatar.style.display = isVideo ? 'none' : 'flex';
-
-      acceptCallBtn.onclick = async () => {
-        stopRingtone();
-        try {
-          localMediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: isVideo
-          });
-          localVideo.srcObject = localMediaStream;
-          call.answer(localMediaStream);
-          setupCallHandlers(call);
-          acceptCallBtn.style.display = 'none';
-          callStatus.innerText = 'Разговор...';
-          startCallTimer();
-        } catch (e) {
-          showToast('Не удалось ответить на вызов');
-          endCall(true);
-        }
-      };
-    }
-
-    function setupCallHandlers(call) {
-      call.on('stream', (remoteStream) => {
-        stopRingtone();
-        remoteVideo.srcObject = remoteStream;
-        callStatus.innerText = 'Разговор...';
-        startCallTimer();
-      });
-
-      call.on('close', () => {
-        endCall(false);
-      });
-
-      call.on('error', () => {
-        endCall(false);
-      });
-    }
-
-    function startCallTimer() {
-      if (callTimerInterval) clearInterval(callTimerInterval);
-      callSeconds = 0;
-      callTimer.innerText = '00:00';
-      callTimerInterval = setInterval(() => {
-        callSeconds++;
-        const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
-        const s = String(callSeconds % 60).padStart(2, '0');
-        callTimer.innerText = `${m}:${s}`;
-      }, 1000);
-    }
-
-    function endCall(notify = true) {
-      stopRingtone();
-      if (callTimerInterval) clearInterval(callTimerInterval);
-      callOverlay.style.display = 'none';
-
-      if (localMediaStream) {
-        localMediaStream.getTracks().forEach(t => t.stop());
-        localMediaStream = null;
-      }
-      if (activeCall) {
-        activeCall.close();
-        activeCall = null;
-      }
-      if (notify) {
-        broadcastData({ type: 'end-call' });
-      }
-    }
-
-    // Modals and Sidebar Controls
-    function openModal(modal) { modal.style.display = 'flex'; }
-    function closeModal(modal) { modal.style.display = 'none'; }
-    function openSidebar() {
-      sidebar.classList.add('open');
-      sidebarOverlay.classList.add('active');
-    }
-    function closeSidebar() {
-      sidebar.classList.remove('open');
-      sidebarOverlay.classList.remove('active');
-    }
-
-    function openUserProfileModal(username) {
-      const user = onlineUsers[username];
-      if (!user) {
-        viewUserName.innerText = username;
-        viewUserRole.innerText = 'Член семьи';
-        viewUserDob.innerText = '—';
-        viewUserBio.innerText = '—';
-        viewUserAvatar.innerHTML = '👤';
-      } else {
-        viewUserName.innerText = user.name;
-        viewUserRole.innerText = user.role || 'Член семьи';
-        viewUserDob.innerText = user.dob || 'Не указана';
-        viewUserBio.innerText = user.bio || '—';
-        if (user.photo) {
-          viewUserAvatar.innerHTML = `<img src="${user.photo}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
-        } else {
-          viewUserAvatar.innerHTML = user.avatar || '👤';
-        }
-      }
-      viewUserCallBtn.onclick = () => {
-        closeModal(viewProfileModal);
-        startCall(username, false);
-      };
-      openModal(viewProfileModal);
-    }
-
-    // UI Event Listeners
-    menuBtn.addEventListener('click', openSidebar);
-    closeSidebarBtn.addEventListener('click', closeSidebar);
-    sidebarOverlay.addEventListener('click', closeSidebar);
-
-    audioCallBtn.addEventListener('click', () => startCall(selectedTargetUser, false));
-    videoCallBtn.addEventListener('click', () => startCall(selectedTargetUser, true));
-    endCallBtn.addEventListener('click', () => endCall(true));
-
-    toggleMicBtn.addEventListener('click', () => {
-      if (localMediaStream) {
-        const audioTrack = localMediaStream.getAudioTracks()[0];
-        if (audioTrack) {
-          isAudioMuted = !isAudioMuted;
-          audioTrack.enabled = !isAudioMuted;
-          toggleMicBtn.classList.toggle('off', isAudioMuted);
-        }
-      }
-    });
-
-    toggleCamBtn.addEventListener('click', () => {
-      if (localMediaStream) {
-        const videoTrack = localMediaStream.getVideoTracks()[0];
-        if (videoTrack) {
-          isVideoMuted = !isVideoMuted;
-          videoTrack.enabled = !isVideoMuted;
-          toggleCamBtn.classList.toggle('off', isVideoMuted);
-        }
-      }
-    });
-
-    emojiBtn.addEventListener('click', () => {
-      emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'grid' : 'none';
-    });
-
-    document.querySelectorAll('.emoji-item').forEach(item => {
-      item.addEventListener('click', () => {
-        messageInput.value += item.innerText;
-      });
-    });
-
-    createRoomBtn.addEventListener('click', () => {
-      const roomName = prompt('Введите название новой комнаты:');
-      if (!roomName) return;
-      const roomId = 'room_' + Date.now();
-      const newRoom = { id: roomId, name: roomName, icon: '💬' };
-      roomsList.push(newRoom);
-      localStorage.setItem('chat_rooms_list', JSON.stringify(roomsList));
-      renderRooms();
-      selectRoom(roomId, roomName);
-    });
-
-    openMyProfileBtn.addEventListener('click', () => {
-      profileRoleInput.value = userRole;
-      profileDobInput.value = userDob;
-      profileBioInput.value = userBio;
-      if (userPhoto) {
-        profilePhotoPreview.innerHTML = `<img src="${userPhoto}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
-      } else {
-        profilePhotoPreview.innerText = selectedAvatar;
-      }
-      openModal(profileModal);
-    });
-
-    closeProfileModal.addEventListener('click', () => closeModal(profileModal));
-    closeViewProfileModal.addEventListener('click', () => closeModal(viewProfileModal));
-
-    profilePhotoInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        userPhoto = await readFileAsBase64(file);
-        profilePhotoPreview.innerHTML = `<img src="${userPhoto}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
-      }
-    });
-
-    saveProfileBtn.addEventListener('click', () => {
-      userRole = profileRoleInput.value;
-      userDob = profileDobInput.value;
-      userBio = profileBioInput.value;
-
-      localStorage.setItem('chat_user_photo', userPhoto);
-      localStorage.setItem('chat_user_role', userRole);
-      localStorage.setItem('chat_user_dob', userDob);
-      localStorage.setItem('chat_user_bio', userBio);
-
-      closeModal(profileModal);
-      showToast('Профиль сохранен');
-      broadcastPresence();
-    });
-
-    // Auto Login on page load if saved
-    if (currentUser && familyCode) {
-      usernameInput.value = currentUser;
-      familyIdInput.value = familyCode;
-      handleLogin();
-    }
-  </script>
+        // Аварийный таймер снятия заставки на случай медленной сети
+        setTimeout(hideSplashScreen, 1800);
+    </script>
 </body>
 </html>
+```
